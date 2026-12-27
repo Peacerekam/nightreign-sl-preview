@@ -7,6 +7,8 @@ Open a PC save file, see that player's profile. It is a static site: the browser
 and keeps a copy for the next visit, and nothing is uploaded anywhere. Profiles that can be shared,
 with accounts and MongoDB behind them, are the plan for later.
 
+**Live site: <https://peacerekam.github.io/nightreign-sl-preview/>**
+
 ## Run it
 
 Needs Node 22.15 or newer.
@@ -23,6 +25,7 @@ Then open <http://127.0.0.1:5173> and choose `NR0000.sl2` from `%APPDATA%\Nightr
 | `npm run dev` | Dev server on port 5173 |
 | `npm run build` | Builds the site into `client/dist`, ready for any static host |
 | `npm run preview` | Serves that build on port 4173 |
+| `npm run deploy` | Tests, builds and publishes to GitHub Pages (the `gh-pages` branch) |
 | `npm test` | Runs the tests against generated saves |
 | `npm run extract-assets -- "D:\...\ELDEN RING NIGHTREIGN\Game"` | Takes icons, maps and names from your own copy of the game |
 | `npm run inspect -- "C:\path\to\NR0000.sl2"` | Prints the profile as JSON |
@@ -33,6 +36,12 @@ The pictures are FromSoftware's artwork, so they are not in this repository. `ex
 them from an installed copy of the game (Windows only, about 15 seconds, changes nothing there) and
 puts them in `client/public/game`. Without them the site works and shows names only. Run it again
 after a patch that adds weapons or bosses; it also refreshes `save-reader/src/gameNames.json`.
+
+### Publishing
+
+`npm run deploy` publishes what is on your computer, including the pictures if you have extracted them,
+so run `extract-assets` first on a new machine. In the repository's settings, Pages must be set to
+deploy from the `gh-pages` branch.
 
 ### After a game patch
 

@@ -17,6 +17,11 @@
     "preview": "npm run preview -w client",
     "test": "npm test -w save-reader",
     "inspect": "npm run --silent inspect -w save-reader --",
-    "extract-assets": "npm run --silent extract -w tools/game-assets --"
+    "extract-assets": "npm run --silent extract -w tools/game-assets --",
+    "predeploy": "npm test && npm run build",
+    "deploy": "gh-pages --dist client/dist --nojekyll --no-history --message \"Publish site\""
+  },
+  "devDependencies": {
+    "gh-pages": "^6.3.0"
   }
 }
