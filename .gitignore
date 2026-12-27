@@ -13,3 +13,5 @@ coverage/
 
 # Artwork taken from the game by `npm run extract-assets`
 /client/public/game/
+
+CLAUDE.md
