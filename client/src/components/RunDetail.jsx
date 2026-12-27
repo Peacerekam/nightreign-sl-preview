@@ -3,7 +3,7 @@ import { duration, number, plural, signed, time } from '../format.js';
 import { EventMarkIcon, LEGEND } from './EventMark.jsx';
 import { HeroPortrait, NightlordIcon, TalismanIcon, WeaponIcon } from './GameIcon.jsx';
 import { Rarity } from './Rarity.jsx';
-import RouteMap from './RouteMap.jsx';
+import RouteMap, { positionAt, VIEW } from './RouteMap.jsx';
 
 /** Seconds of expedition shown per second of replay: a full run takes about 20 seconds. */
 const REPLAY_SPEED = 120;
@@ -125,8 +125,10 @@ const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 function Replay({ run }) {
   const { timeline } = run.details;
-  const end = Math.ceil(run.durationMs / 1000);
+  const end = Math.round(run.durationMs / 1000);
   const [now, setNow] = useState(end);
+  // Rounding must not hide what happened in the last half second.
+  const moment = now >= end ? Infinity : now;
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(null);
   const large = useRef(null);
@@ -172,46 +174,46 @@ function Replay({ run }) {
   };
 
   const isWhole = now >= end && !selected;
-  const reached = timeline.findLastIndex((event) => event.at / 1000 <= now);
+  const reached = timeline.findLastIndex((event) => event.at / 1000 <= moment);
   const current = selected ?? (isWhole ? null : timeline[reached]);
-  const map = <RouteMap run={run} now={now} selected={selected} onSelect={select} />;
-  const controls = (
-    <>
-      <div className="scrubber">
-        <button type="button" className="button" onClick={togglePlay}>
-          {playing ? 'Pause' : now >= end ? 'Replay' : 'Play on'}
+  const map = <RouteMap run={run} now={moment} selected={selected} onSelect={select} />;
+  const nowShowing = (hint) => (
+    <p className="now-showing" aria-live={playing ? 'off' : 'polite'}>
+      {current ? (
+        <span>
+          <span className="num muted">{duration(current.at)}</span> {current.text}
+        </span>
+      ) : (
+        <span className="muted">{isWhole ? hint : 'The start of the expedition.'}</span>
+      )}
+      {!isWhole && (
+        <button type="button" className="link" onClick={showAll}>
+          Show it all
         </button>
-        <input
-          type="range"
-          min="0"
-          max={end}
-          step="1"
-          value={Math.round(now)}
-          aria-label="Moment in the expedition"
-          aria-valuetext={duration(now * 1000)}
-          onChange={(event) => {
-            setPlaying(false);
-            setSelected(null);
-            setNow(Number(event.target.value));
-          }}
-        />
-        <span className="num">{duration(now * 1000)}</span>
-      </div>
-      <p className="now-showing" aria-live={playing ? 'off' : 'polite'}>
-        {current ? (
-          <>
-            <span className="num muted">{duration(current.at)}</span> {current.text}
-          </>
-        ) : (
-          <span className="muted">The whole expedition. Choose a mark or a line to see that moment.</span>
-        )}
-        {!isWhole && (
-          <button type="button" className="link" onClick={showAll}>
-            Show it all
-          </button>
-        )}
-      </p>
-    </>
+      )}
+    </p>
+  );
+  const scrubber = (
+    <div className="scrubber">
+      <button type="button" className="button" onClick={togglePlay}>
+        {playing ? 'Pause' : now >= end ? 'Replay' : 'Play on'}
+      </button>
+      <input
+        type="range"
+        min="0"
+        max={end}
+        step="1"
+        value={Math.round(now)}
+        aria-label="Moment in the expedition"
+        aria-valuetext={duration(now * 1000)}
+        onChange={(event) => {
+          setPlaying(false);
+          setSelected(null);
+          setNow(Number(event.target.value));
+        }}
+      />
+      <span className="num">{duration(now * 1000)}</span>
+    </div>
   );
 
   return (
@@ -222,8 +224,9 @@ function Replay({ run }) {
           <button type="button" className="button" onClick={enlarge}>
             Enlarge
           </button>
+          {nowShowing('Choose a mark, or a line of the timeline, to see that moment.')}
         </div>
-        {controls}
+        {scrubber}
         <Legend players={run.players} />
       </div>
       <Timeline timeline={timeline} reached={reached} selected={selected} onSelect={select} run={run} />
@@ -231,9 +234,11 @@ function Replay({ run }) {
       <dialog className="large-map" ref={large} aria-label="Large map" onClose={() => setIsLarge(false)}>
         {isLarge && (
           <>
-            <div className="map-pan">{map}</div>
+            <MapPan focus={selected?.x ? selected : positionAt(run.details.routes[0], moment)}>{map}</MapPan>
             <div className="large-map-controls">
-              {controls}
+              {scrubber}
+              {nowShowing('Choose a mark to see that moment.')}
+              <PlayerNames players={run.players} />
               <button type="button" className="button" onClick={() => large.current.close()}>
                 Close map
               </button>
@@ -244,6 +249,45 @@ function Replay({ run }) {
     </div>
   );
 }
+
+/** Scrolls a map larger than the screen, so that the spot to look at stays in view. */
+function MapPan({ focus, children }) {
+  const pan = useRef(null);
+  const { x, y } = focus ?? { x: VIEW.x + VIEW.size / 2, y: VIEW.y + VIEW.size / 2 };
+
+  useEffect(() => {
+    const box = pan.current;
+    const map = box.firstElementChild;
+    const [from, to] = [box.getBoundingClientRect(), map.getBoundingClientRect()];
+    const scale = to.width / VIEW.size;
+    // The spot's place within everything that can be scrolled.
+    const left = to.left - from.left + box.scrollLeft + (x - VIEW.x) * scale;
+    const top = to.top - from.top + box.scrollTop + (y - VIEW.y) * scale;
+    const margin = 60;
+    const isVisible =
+      left > box.scrollLeft + margin &&
+      left < box.scrollLeft + box.clientWidth - margin &&
+      top > box.scrollTop + margin &&
+      top < box.scrollTop + box.clientHeight - margin;
+    if (!isVisible) box.scrollTo({ left: left - box.clientWidth / 2, top: top - box.clientHeight / 2 });
+  }, [x, y]);
+
+  return (
+    <div className="map-pan" ref={pan}>
+      {children}
+    </div>
+  );
+}
+
+const PlayerNames = ({ players }) => (
+  <ul className="legend">
+    {players.map(({ name }, i) => (
+      <li key={i} className={`player-name player-${i}`}>
+        {name}
+      </li>
+    ))}
+  </ul>
+);
 
 function Legend({ players }) {
   return (
@@ -280,14 +324,20 @@ function Timeline({ timeline, reached, selected, onSelect, run }) {
     const next = lines[lines.indexOf([...list.current.children].indexOf(line)) + step];
     if (next === undefined) return;
     onSelect(timeline[next]);
-    list.current.children[next].firstChild.focus({ preventScroll: true });
+    const row = list.current.children[next];
+    row.firstChild.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   };
 
   // Keep the current moment in view. Only this list scrolls, never the page.
   useEffect(() => {
     const box = list.current;
     const line = box.children[focus];
-    if (!line || isWhole) return;
+    if (isWhole) return;
+    if (!line) {
+      box.scrollTop = 0;
+      return;
+    }
     const above = line.offsetTop < box.scrollTop;
     const below = line.offsetTop + line.offsetHeight > box.scrollTop + box.clientHeight;
     if (above || below) box.scrollTop = line.offsetTop - box.clientHeight / 2;

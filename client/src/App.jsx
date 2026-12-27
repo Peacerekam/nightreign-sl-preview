@@ -45,7 +45,11 @@ export default function App() {
             {kept
               ? 'Your save is kept in this browser and nowhere else, so your profile is here next time. '
               : 'This browser would not store your save, so you will have to open it again next time. '}
-            <button type="button" className="link" onClick={forget}>
+            <button
+              type="button"
+              className="link"
+              onClick={() => (!kept || window.confirm('Remove your save from this browser?')) && forget()}
+            >
               {kept ? 'Remove it' : 'Close this profile'}
             </button>
           </p>

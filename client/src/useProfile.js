@@ -48,11 +48,12 @@ export function useProfile() {
 
   async function forget() {
     try {
-      if (state.kept) await forgetSave();
-      setState(({ changes }) => ({ ...EMPTY, changes: changes + 1 }));
+      await forgetSave();
     } catch {
-      update({ error: 'This browser would not remove the save. Clearing the site’s data in its settings will.' });
+      // An older save may still be in there, but with storage that does not work there is nothing more to try.
+      if (state.kept) return update({ error: 'This browser would not remove the save. Clearing the site’s data in its settings will.' });
     }
+    return setState(({ changes }) => ({ ...EMPTY, changes: changes + 1 }));
   }
 
   return { ...state, open, forget };

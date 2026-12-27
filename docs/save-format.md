@@ -89,7 +89,10 @@ floats: `2^(e + 3) * (1 + m / 256) - 8`, with `e` the top 4 bits and `m` the low
 Event types are row IDs of the game's `UserDispLogParam` table, whose third field is the line the
 in-game timeline shows. Subject kinds: 1 enemy (`NpcName`), 3 weapon, 5 player seat. The log belongs
 to the save's owner: it has their deaths (5011-5013) and only the rescues they took part in
-(5001 rescued by, 5005 rescued). **Teammates' deaths are not recorded.**
+(5001 rescued by, 5005 rescued). **Teammates' deaths are not recorded.** A lost run usually ends with
+9500, "Defeated by". If the owner was the last one down, the same death is also logged as 5011-5013 up
+to 4,4 s earlier. Armament finds have one type per rarity: 1220 rare, 1230 legendary, 1240 unique (red),
+and 1430 for the Crater's upgrade to legendary.
 
 ## Evidence
 

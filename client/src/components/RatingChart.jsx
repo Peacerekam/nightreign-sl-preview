@@ -7,13 +7,17 @@ const DEPTH_FLOORS = [0, 1000, 2000, 4000, 6000];
 const HEIGHT = 240;
 const LABEL_SPACING = 92;
 /** Below this width the Depth labels move inside the plot and the readout moves under it. */
-const NARROW = 480;
+const NARROW = 640;
+const PAGE = 10;
 
 /** Rating over consecutive runs. Runs are evenly spaced: breaks between sessions would swamp a time axis. */
 export default function RatingChart({ series, onOpenRun }) {
   const [frame, width] = useWidth();
   const [active, setActive] = useState(null);
   const isNarrow = width < NARROW;
+  // A finger covers what is beside it, so touch gets the readout under the chart at any width.
+  const [isTouch, setIsTouch] = useState(false);
+  const isBelow = isNarrow || isTouch;
   const margin = { top: 18, right: 14, bottom: 26, left: isNarrow ? 8 : 100 };
 
   const ratings = [series[0].ratingBefore, ...series.map((point) => point.ratingAfter)];
@@ -39,10 +43,20 @@ export default function RatingChart({ series, onOpenRun }) {
     return Math.min(last, Math.max(0, Math.round(share * last)));
   };
   const onKeyDown = (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (step) {
+    const from = active ?? last;
+    const to = {
+      ArrowLeft: from - 1,
+      ArrowDown: from - 1,
+      ArrowRight: from + 1,
+      ArrowUp: from + 1,
+      PageDown: from - PAGE,
+      PageUp: from + PAGE,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (to !== undefined) {
       event.preventDefault();
-      setActive((current) => Math.min(last, Math.max(0, (current ?? last) + step)));
+      setActive(Math.min(last, Math.max(0, to)));
     } else if (event.key === 'Enter' && point) {
       onOpenRun(point.number);
     } else if (event.key === 'Escape') {
@@ -51,7 +65,12 @@ export default function RatingChart({ series, onOpenRun }) {
   };
 
   return (
-    <div className={`chart${isNarrow ? ' is-narrow' : ''}`} ref={frame}>
+    <div
+      className={`chart${isNarrow ? ' is-narrow' : ''}${isBelow ? ' reads-below' : ''}`}
+      ref={frame}
+      // Moving on to the button in the readout is not leaving the chart.
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setActive(null)}
+    >
       {width > 0 && (
         <svg
           width={width}
@@ -63,13 +82,15 @@ export default function RatingChart({ series, onOpenRun }) {
           aria-valuemax={series.length}
           aria-valuenow={(active ?? last) + 1}
           aria-valuetext={describe(series[active ?? last])}
-          onPointerDown={(event) => setActive(pointAt(event))}
+          onPointerDown={(event) => {
+            setIsTouch(event.pointerType === 'touch');
+            setActive(pointAt(event));
+          }}
           onPointerMove={(event) => setActive(pointAt(event))}
           // A finger lifting is not leaving: keep the value readable until something else is touched.
           onPointerLeave={(event) => event.pointerType !== 'touch' && setActive(null)}
           onClick={(event) => event.nativeEvent.pointerType === 'mouse' && onOpenRun(series[pointAt(event)].number)}
           onFocus={(event) => event.currentTarget.matches(':focus-visible') && setActive(last)}
-          onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
         >
           {floors.map(({ floor, depth }) => (
@@ -97,7 +118,7 @@ export default function RatingChart({ series, onOpenRun }) {
         </svg>
       )}
       {point ? (
-        <div className="tooltip" style={isNarrow ? undefined : besidePoint(x(active), width, active > last / 2)}>
+        <div className="tooltip" style={isBelow ? undefined : besidePoint(x(active), width, active > last / 2)}>
           <strong>
             {number(point.ratingAfter)} ({signed(point.ratingAfter - point.ratingBefore)})
           </strong>
@@ -109,16 +130,16 @@ export default function RatingChart({ series, onOpenRun }) {
             </span>
           </span>
           <span>{date(point.startedAt)}</span>
-          {isNarrow ? (
-            <button type="button" className="link" onPointerDown={() => onOpenRun(point.number)}>
+          {isBelow ? (
+            <button type="button" className="link" onClick={() => onOpenRun(point.number)}>
               Open this expedition
             </button>
           ) : (
-            <span>Click to open this expedition</span>
+            <span>Click or press Enter to open this expedition</span>
           )}
         </div>
       ) : (
-        isNarrow && <p className="tooltip muted">Touch the line to read a run.</p>
+        isBelow && <p className="tooltip muted">Choose a point on the line to read that expedition.</p>
       )}
     </div>
   );

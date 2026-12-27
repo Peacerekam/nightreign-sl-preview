@@ -25,6 +25,7 @@ const RESULTS = {
 /** `wanted` names an expedition to bring up and open: { number }. `onFound` says it has been. */
 export default function History({ runs, filters, onFilter, wanted, onFound }) {
   const [shown, setShown] = useState(PAGE);
+  const section = useRef(null);
   const list = useRef(null);
   const firstNew = useRef(null);
 
@@ -50,6 +51,11 @@ export default function History({ runs, filters, onFilter, wanted, onFound }) {
     firstNew.current = shown;
     setShown(shown + PAGE);
   };
+  const showFewer = () => {
+    setShown(PAGE);
+    section.current.scrollIntoView();
+    section.current.querySelector('h2').focus({ preventScroll: true });
+  };
   useEffect(() => {
     if (firstNew.current === null) return;
     list.current.children[firstNew.current]?.querySelector('summary').focus({ preventScroll: true });
@@ -63,8 +69,8 @@ export default function History({ runs, filters, onFilter, wanted, onFound }) {
   }, [wanted, runs]);
 
   return (
-    <section className="panel" id="expeditions">
-      <h2>Expeditions</h2>
+    <section className="panel" id="expeditions" ref={section}>
+      <h2 tabIndex={-1}>Expeditions</h2>
       <p className="muted">Open one to see the map with everyone’s route, a replay, the timeline and equipment.</p>
       <div className="filters">
         <Filter label="Result" value={filters.result} onChange={filterBy('result')}>
@@ -111,11 +117,18 @@ export default function History({ runs, filters, onFilter, wanted, onFound }) {
           ))}
         </ol>
       )}
-      {matching.length > shown && (
-        <button type="button" className="button" onClick={showMore}>
-          Show {number(Math.min(PAGE, matching.length - shown))} more
-        </button>
-      )}
+      <div className="buttons">
+        {matching.length > shown && (
+          <button type="button" className="button" onClick={showMore}>
+            Show {number(Math.min(PAGE, matching.length - shown))} more
+          </button>
+        )}
+        {matching.length > PAGE && shown > PAGE && (
+          <button type="button" className="button" onClick={showFewer}>
+            Show fewer
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -138,12 +151,19 @@ function Run({ run, isWanted, onFound }) {
     if (!isWanted) return;
     details.current.open = true;
     details.current.scrollIntoView();
+    details.current.querySelector('summary').focus({ preventScroll: true });
     onFound(); // Or the row would jump into view again whenever the filters bring it back.
   }, [isWanted, onFound]);
 
+  const onToggle = () => {
+    const isOpen = details.current.open;
+    // The row may have been closed from far below its place, where it sticks to the top of the window.
+    // At once: a smooth scroll would be cut off by the page getting shorter.
+    if (!isOpen) details.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    setOpen(isOpen);
+  };
   const close = () => {
     details.current.open = false;
-    details.current.scrollIntoView({ block: 'nearest' });
     details.current.querySelector('summary').focus({ preventScroll: true });
   };
 
@@ -152,7 +172,7 @@ function Run({ run, isWanted, onFound }) {
       <details
         ref={details}
         className={`run ${won ? 'is-won' : 'is-lost'}`}
-        onToggle={(event) => setOpen(event.currentTarget.open)}
+        onToggle={onToggle}
       >
         <summary>
           <span className="result">

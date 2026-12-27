@@ -9,7 +9,7 @@ import {
   talisman,
   weapon,
 } from './gameData.js';
-import { CONCEALED_MAP, CONCEALED_NIGHTLORD, describeTimeline } from './timeline.js';
+import { CONCEALED_MAP, CONCEALED_NIGHTLORD, deathsIn, describeTimeline } from './timeline.js';
 
 /** Fewest runs before a win rate is worth calling someone's best or worst matchup. */
 export const MIN_RUNS_FOR_MATCHUP = 4;
@@ -41,9 +41,8 @@ function describeRun({ nightlordId, players, details, ...run }) {
     ...run,
     deepOfNight: run.deepOfNight && { ...run.deepOfNight, gains: explainGain(run, details) },
     nightlord: { id: nightlordId, ...nightlord(nightlordId) },
-    // The game only logs deaths of the save's owner, and rescues the owner took part in. A run that ends with the
-    // whole party down is logged as a defeat, not as a death, although it is one.
-    deaths: details ? count('died') + count('defeated') : null,
+    // The game only logs deaths of the save's owner, and rescues the owner took part in.
+    deaths: details ? deathsIn(timeline).length : null,
     rescues: details ? { given: count('rescued'), received: count('rescuedBy') } : null,
     // Who ended the run. The log leaves it out now and then.
     defeatedBy: timeline.find((event) => event.kind === 'defeated')?.enemy ?? null,
@@ -142,9 +141,7 @@ function describeRecorded(runs) {
     to: runs.at(-1)?.startedAt ?? null,
     olderPinned: countOldPinned(runs),
     nightlords: nightlords.toSorted(hardestFirst),
-    // With one matchup, or none ever lost, there is nothing to compare.
-    toughest: proven.length > 1 && proven[0].winRate < 1 ? proven[0] : null,
-    easiest: proven.length > 1 && proven.at(-1).winRate > 0 ? proven.at(-1) : null,
+    ...compareMatchups(proven),
     longestLosingStreak: longestStreak(runs, false),
     times: {
       average: average(runs.map((run) => run.durationMs)),
@@ -180,6 +177,13 @@ function describeMatchup(id, runs) {
     fastestWinMs: wins.length ? Math.min(...wins.map((run) => run.durationMs)) : null,
     averageFinalDayMs: average(wins.map((run) => run.finalDayMs).filter((ms) => ms !== null)),
   };
+}
+
+/** Only a comparison if the win rates differ. Among equals, the most played one says the most. */
+function compareMatchups(proven) {
+  const [toughest] = proven;
+  const [easiest] = proven.toSorted((a, b) => b.winRate - a.winRate || b.runs - a.runs);
+  return toughest && toughest.winRate < easiest.winRate ? { toughest, easiest } : { toughest: null, easiest: null };
 }
 
 /** Night Aspect and Dreglord cannot be Everdark, so they would only blur how often it happens. */
@@ -223,12 +227,13 @@ function pickRun(runs, compare) {
 function describeSurvival(runs) {
   const detailed = runs.filter((run) => run.details);
   const events = detailed.flatMap((run) => run.details.timeline);
-  const deaths = events.filter((event) => ['died', 'defeated'].includes(event.kind));
+  const deaths = detailed.flatMap((run) => deathsIn(run.details.timeline));
   return {
     runs: detailed.length,
     deaths: deaths.length,
     finalDefeats: countWhere(events, (event) => event.kind === 'defeated'),
-    deathless: countWhere(detailed, (run) => run.deaths === 0),
+    // A few defeats are logged without saying how they ended, so only victories can be called deathless.
+    deathless: countWhere(detailed, (run) => run.won && run.deaths === 0),
     rescuesGiven: sum(detailed.map((run) => run.rescues.given)),
     rescuesReceived: sum(detailed.map((run) => run.rescues.received)),
     killers: countBy(deaths, (event) => [event.enemy ?? event.cause ?? 'Unknown']),

@@ -43,7 +43,6 @@ export function Weapons({ weapons, types }) {
   const rows = byType ? types : weapons;
   return (
     <Tally
-      key={byType ? 'types' : 'weapons'}
       title="Weapons at the end"
       note="How many expeditions you finished carrying one"
       rows={rows.map((row) => ({
@@ -77,20 +76,23 @@ export function Killers({ survival }) {
     <Tally
       title="What kills you"
       note={
-        survival.runs > 0 &&
+        survival.deaths > 0 &&
         `${plural(survival.deaths, 'death')}, ${number(survival.finalDefeats)} of them the defeat that ended a run. Times an ally got you up do not count.`
       }
-      empty={survival.runs > 0 ? 'You have not died yet.' : 'The save has no event log for these expeditions.'}
+      empty={survival.runs > 0 ? 'You have not died yet.' : NO_LOG}
       rows={survival.killers.map(({ name, runs }) => ({ name, value: number(runs) }))}
     />
   );
 }
 
-export function NightBosses({ bosses }) {
+const NO_LOG = 'The save has no event log for these expeditions.';
+
+export function NightBosses({ bosses, survival }) {
   return (
     <Tally
       title="Night bosses"
       note={`The fights that close day 1 and day 2. Hardest first, those met fewer than ${MIN_RUNS_FOR_MATCHUP} times last.`}
+      empty={survival.runs > 0 ? 'None reached yet.' : NO_LOG}
       rows={bosses.map(({ name, night, runs, wins }) => ({
         key: `${night}-${name}`,
         name: (
@@ -107,7 +109,7 @@ export function NightBosses({ bosses }) {
 }
 
 export function Maps({ maps }) {
-  return <Tally title="Shifting Earth" note="Which map you got" rows={maps.map(runsAndWins)} />;
+  return <Tally title="Shifting Earth" note="Which map you got" empty={NO_LOG} rows={maps.map(runsAndWins)} />;
 }
 
 export function Depths({ depths }) {

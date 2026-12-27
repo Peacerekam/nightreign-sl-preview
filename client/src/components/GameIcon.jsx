@@ -32,7 +32,7 @@ export const HeroIcon = ({ id, size = 28 }) => <GameIcon key={id} path={`nightfa
 
 export const HeroPortrait = ({ id, size = 96 }) => <GameIcon key={id} path={`nightfarers/${id}`} size={size} />;
 
-/** The tile behind a weapon has the colour of its rarity, as in the game. The rarity is always written beside it too. */
+/** The tile behind a weapon has the colour of its rarity, as in the game. Any but a common baseline is written beside it too. */
 export const WeaponIcon = ({ icon, rarity, size = 36 }) => (
   <GameIcon key={icon} path={icon && `weapons/${icon}`} size={size} className={`slot ${rarity ? `rarity-${rarity}` : ''}`} />
 );

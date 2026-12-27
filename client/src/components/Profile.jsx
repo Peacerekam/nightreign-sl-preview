@@ -34,7 +34,9 @@ export default function Profile({ profile, savedOn }) {
   };
   const showNightlord = (nightlord) => {
     setFilters({ ...NO_FILTERS, nightlord });
-    document.getElementById('expeditions').scrollIntoView();
+    const section = document.getElementById('expeditions');
+    section.scrollIntoView();
+    section.querySelector('h2').focus({ preventScroll: true });
   };
 
   const sections = [
@@ -79,7 +81,7 @@ export default function Profile({ profile, savedOn }) {
               <Weapons weapons={recorded.weapons} types={recorded.weaponTypes} />
               <Companions companions={recorded.companions} />
               <Killers survival={recorded.survival} />
-              <NightBosses bosses={recorded.nightBosses} />
+              <NightBosses bosses={recorded.nightBosses} survival={recorded.survival} />
               <Maps maps={recorded.maps} />
               <Endings recorded={recorded} />
               {recorded.depths.length > 0 && <Depths depths={recorded.depths} />}

@@ -4,7 +4,7 @@ import EventMark, { hasMark } from './EventMark.jsx';
 import { gamePicture } from './GameIcon.jsx';
 
 /** The map is 1536 m across. Its edges are empty sea, so they are cropped. */
-const VIEW = { x: 60, y: 50, size: 1320 };
+export const VIEW = { x: 60, y: 50, size: 1320 };
 const MARKER_SIZE = 46;
 /** The width everything below was sized for. Smaller maps draw their marks and routes larger. */
 const COMFORTABLE_WIDTH = 600;
@@ -79,6 +79,11 @@ function Route({ route, player, now }) {
       <circle cx={x} cy={y} r="12" />
     </g>
   );
+}
+
+/** Where someone was at a moment, or last seen before it: { x, y } or null. */
+export function positionAt(route, now) {
+  return route.flatMap(toPoints).findLast(({ at }) => at <= now) ?? null;
 }
 
 function toPoints(stretch) {

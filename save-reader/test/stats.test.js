@@ -133,7 +133,7 @@ test('deaths, rescues and night bosses come from the event log', async () => {
           [700, 10111, 1, 905_820_600],
           [800, 9102],
           [900, 9103],
-          [999, 9500, 1, 907_920_000, 10, 20],
+          [900_000, 9500, 1, 907_920_000, 10, 20],
         ],
       },
     },
@@ -216,13 +216,29 @@ test('timeline finds carry their rarity', async () => {
   );
 });
 
-test('a run that ends in defeat is never deathless', async () => {
+test('the last one down dies once, although the game logs it twice', async () => {
+  const lost = (...events) => ({ won: false, details: { events } });
+  const { recorded, runs } = await profile([
+    lost([100_000, 5011, 1, 904_690_000], [900_000, 5011, 1, 907_610_000], [903_600, 9500, 1, 907_610_000]),
+    lost([900_000, 5012], [903_600, 9500, 1, 907_610_000]),
+    lost([700_000, 5012], [903_600, 9500, 1, 907_610_000]),
+  ]);
+  assert.deepEqual(runs.map((run) => run.deaths), [2, 1, 2]);
+  assert.deepEqual(
+    recorded.survival.killers.map((killer) => killer.runs),
+    [3, 1, 1],
+    'the entry that names an enemy is the one that counts',
+  );
+});
+
+test('only a victory can be deathless', async () => {
   const wiped = { won: false, details: { events: [[900, 9500, 1, 907_610_000]] } };
-  const { recorded, runs } = await profile([wiped, { details: { events: [] } }]);
+  const unexplained = { won: false, details: { events: [] } };
+  const { recorded, runs } = await profile([wiped, unexplained, { details: { events: [] } }]);
   assert.equal(recorded.survival.deathless, 1);
   assert.equal(recorded.survival.deaths, 1);
   assert.equal(recorded.survival.finalDefeats, 1);
-  assert.equal(runs[1].deaths, 1);
+  assert.equal(runs[2].deaths, 1);
 });
 
 test('nothing is called toughest without a real comparison', async () => {
@@ -231,7 +247,7 @@ test('nothing is called toughest without a real comparison', async () => {
   assert.equal(onlyOne.recorded.toughest, null);
   const undefeated = await profile([...against(0, true, true, true, true), ...against(1, true, true, true, true)]);
   assert.equal(undefeated.recorded.toughest, null);
-  assert.equal(undefeated.recorded.easiest.winRate, 1);
+  assert.equal(undefeated.recorded.easiest, null);
 });
 
 test('one lost run does not put a Nightlord above those with a real record', async () => {

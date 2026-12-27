@@ -48,6 +48,26 @@ const UNNAMED_CAUSES = {
 const FELLED_NIGHT_BOSS = 10111;
 const PHASES = ['day1', 'night1', 'day2', 'night2', 'final'];
 
+/**
+ * When the save's owner is the last one down, the game logs the same death
+ * twice: "Killed by" and, up to 4,4 s later, "Defeated by". The next shortest
+ * gap seen between two separate events is over two minutes.
+ */
+const SAME_DEATH_MS = 10_000;
+
+/** Every death of the save's owner once, with the final defeat of a run being one too. */
+export function deathsIn(timeline) {
+  const deaths = timeline.filter(({ kind }) => kind === 'died' || kind === 'defeated');
+  return deaths.filter((death, i) => {
+    const [before, after] = [deaths[i - 1], deaths[i + 1]];
+    if (death.kind === 'defeated') {
+      return !(before?.enemy && death.at - before.at < SAME_DEATH_MS);
+    }
+    // Of the two entries, keep the one that names an enemy.
+    return death.enemy || !(after?.kind === 'defeated' && after.at - death.at < SAME_DEATH_MS);
+  });
+}
+
 export function describeTimeline(events, players) {
   let phase = null;
   return events.flatMap((event) => {
