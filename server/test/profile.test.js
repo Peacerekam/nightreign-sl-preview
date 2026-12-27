@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SaveFormatError } from '../src/save/container.js';
+import { parseSave } from '../src/save/profile.js';
+import { fakeRun, fakeSave } from './fakeSave.js';
+
+test('reads lifetime counters and Deep of Night standing', () => {
+  const save = parseSave(
+    fakeSave({
+      character: {
+        rating: 6000, peakRating: 6950, peakDepth: 5,
+        runs: 12, wins: 8, currentStreak: 2, bestStreak: 5,
+        heroes: { 3: [10, 7], 9: [2, 1] },
+        nightlords: { 0: [5, 1], 8: [3, 2] },
+      },
+    }),
+  );
+  assert.equal(save.name, 'Tarnished');
+  assert.deepEqual(save.deepOfNight, { rating: 6000, peakRating: 6950, peakDepth: 5 });
+  assert.equal(save.lifetime.runs, 12);
+  assert.equal(save.lifetime.wins, 8);
+  assert.equal(save.lifetime.currentStreak, 2);
+  assert.equal(save.lifetime.bestStreak, 5);
+  assert.equal(save.lifetime.heroes.length, 10);
+  assert.deepEqual(save.lifetime.heroes[2], { id: 3, runs: 10, wins: 7 });
+  assert.deepEqual(save.lifetime.nightlords[8], { id: 8, wins: 3, everdarkWins: 2 });
+});
+
+test('finds the character wherever the inventory pushes it', () => {
+  for (const namePosition of [0x3001, 0x16720, 0x26358]) {
+    const save = parseSave(fakeSave({ namePosition, character: { runs: 7 } }));
+    assert.equal(save.lifetime.runs, 7);
+  }
+});
+
+test('reads the expedition log oldest first, whatever order the slots are in', () => {
+  const { runs } = parseSave(
+    fakeSave({
+      runs: [
+        fakeRun({ number: 102, won: false, endedIn: 1 }),
+        fakeRun({
+          number: 101,
+          mode: 2,
+          nightlordId: 8,
+          everdark: true,
+          pinned: true,
+          deepOfNight: { matchDepth: 4, before: [5, 6000], after: [5, 6150] },
+          players: [
+            { name: 'Tarnished', heroId: 9, level: 14, runes: 551_582, weaponIds: [5_000_000, 34_010_000] },
+            { name: 'Someone', heroId: 1, level: 14, runes: 634_787, weaponIds: [] },
+          ],
+        }),
+      ],
+    }),
+  );
+  assert.deepEqual(runs.map((run) => run.number), [101, 102]);
+  assert.deepEqual(runs[0], {
+    number: 101,
+    startedAt: '2026-03-01T20:15:00',
+    durationMs: 2_400_000,
+    pinned: true,
+    won: true,
+    endedIn: 'nightlord',
+    nightlordId: 8,
+    everdark: true,
+    deepOfNight: { matchDepth: 4, depthBefore: 5, ratingBefore: 6000, depthAfter: 5, ratingAfter: 6150 },
+    players: [
+      { name: 'Tarnished', heroId: 9, level: 14, runes: 551_582, weaponIds: [5_000_000, 34_010_000] },
+      { name: 'Someone', heroId: 1, level: 14, runes: 634_787, weaponIds: [] },
+    ],
+  });
+  assert.equal(runs[1].endedIn, 'night1');
+  assert.equal(runs[1].deepOfNight, null);
+});
+
+test('rejects files that are not intact Nightreign saves', () => {
+  const good = fakeSave();
+  const badFiles = {
+    empty: Buffer.alloc(0),
+    'not an archive': Buffer.from('hello, this is not a save file at all'.repeat(10)),
+    'header only': good.subarray(0, 0x40),
+    truncated: good.subarray(0, good.length - 100),
+    'absurd entry count': Buffer.concat([Buffer.from('BND4'), Buffer.alloc(0x100, 0xff)]),
+    'no character': fakeSave({ name: '' }),
+  };
+  for (const [label, file] of Object.entries(badFiles)) {
+    assert.throws(() => parseSave(file), SaveFormatError, label);
+  }
+});
+
+test('rejects a save whose character data was altered after saving', () => {
+  const file = fakeSave();
+  file[0x40 + 14 * 0x20 + 0x1000] ^= 0xff;
+  assert.throws(() => parseSave(file), /did not decrypt cleanly/);
+});

@@ -1,0 +1,23 @@
+{
+  "name": "nightreign-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm test -w server",
+    "inspect": "npm run --silent inspect -w server --"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
