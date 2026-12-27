@@ -145,3 +145,21 @@ test('deaths, rescues and night bosses come from the event log', () => {
     [['Dancer of the Boreal Valley', 2, 0], ['Great Red Bear', 1, 1]],
   );
 });
+
+test('explains what a Deep of Night victory was worth, or keeps quiet when it cannot', () => {
+  const deep = (after, overrides) => ({
+    mode: 2,
+    deepOfNight: { matchDepth: 4, before: [5, 6000], after: [5, after] },
+    details: { events: [[0, 11350]] },
+    ...overrides,
+  });
+  const { runs } = profile([deep(6250), deep(6999), deep(6000, { won: false })]);
+  const [lost, unexplained, won] = runs.map((run) => run.deepOfNight.gains);
+  assert.deepEqual(won, [
+    { reason: 'victory', points: 200 },
+    { reason: 'belowDepth', points: -50 },
+    { reason: 'concealedNightlord', points: 100 },
+  ]);
+  assert.equal(unexplained, null);
+  assert.equal(lost, null);
+});

@@ -1,5 +1,9 @@
-import { number, percent } from '../format.js';
+import { duration, number, percent } from '../format.js';
 import Bar from './Bar.jsx';
+import { NightlordIcon } from './GameIcon.jsx';
+
+const NONE = '–';
+const orNone = (ms) => (ms === null ? NONE : duration(ms));
 
 export default function Nightlords({ lifetime, recorded }) {
   const rows = recorded.nightlords
@@ -10,24 +14,30 @@ export default function Nightlords({ lifetime, recorded }) {
     <section className="panel">
       <h2>Nightlords</h2>
       <p className="muted">
-        Toughest first. The save counts victories for good but only remembers defeats for the last{' '}
-        {number(recorded.runs)} expeditions, so win rates cover those.
+        Toughest first. Win rates and times cover the {number(recorded.runs)} recorded expeditions; all-time wins are
+        kept by the game for good. The final day runs from its first moment to the Nightlord’s fall.
       </p>
       <table className="nightlords">
         <thead>
           <tr>
             <th scope="col">Nightlord</th>
             <th scope="col" colSpan={2}>
-              Win rate, last {number(recorded.runs)}
+              Win rate
             </th>
             <th scope="col" className="num">
               Won
             </th>
             <th scope="col" className="num">
-              All-time wins
+              Average victory
             </th>
             <th scope="col" className="num">
-              Everdark wins
+              Final day
+            </th>
+            <th scope="col" className="num">
+              Met Everdark
+            </th>
+            <th scope="col" className="num">
+              All-time wins
             </th>
           </tr>
         </thead>
@@ -35,21 +45,33 @@ export default function Nightlords({ lifetime, recorded }) {
           {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row">
-                {row.expedition}
-                <small>{row.name}</small>
+                <span className="with-icon">
+                  <NightlordIcon id={row.id} size={44} />
+                  <span>
+                    {row.expedition}
+                    <small>{row.name}</small>
+                  </span>
+                </span>
               </th>
               <td className="bar-cell">{row.runs > 0 && <Bar share={row.winRate} />}</td>
               <td className="num strong" data-label="Win rate">
                 {percent(row.winRate)}
               </td>
               <td className="num" data-label="Won">
-                {row.runs > 0 ? `${number(row.wins)} of ${number(row.runs)}` : 'not faced'}
+                {row.runs > 0 ? `${number(row.wins)} of ${number(row.runs)}` : NONE}
+              </td>
+              <td className="num" data-label="Average victory">
+                {orNone(row.averageWinMs)}
+              </td>
+              <td className="num" data-label="Final day">
+                {orNone(row.averageFinalDayMs)}
+              </td>
+              <td className="num" data-label="Met Everdark">
+                {row.hasEverdark && row.runs > 0 ? percent(row.everdark.runs / row.runs) : NONE}
               </td>
               <td className="num" data-label="All-time wins">
                 {number(row.lifetime?.wins ?? 0)}
-              </td>
-              <td className="num" data-label="Everdark wins">
-                {number(row.lifetime?.everdarkWins ?? 0)}
+                {row.hasEverdark && <small>{number(row.lifetime?.everdarkWins ?? 0)} Everdark</small>}
               </td>
             </tr>
           ))}

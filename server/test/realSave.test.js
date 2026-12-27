@@ -44,7 +44,7 @@ test('the Night closes in on where the player stood', { skip: path ? false : 'NI
   const { runs } = parseSave(await readFile(path));
   let [inside, checked] = [0, 0];
   for (const { details } of runs) {
-    const [route] = details.routes;
+    const route = details.routes[0].flat();
     for (const { stage, radius, x, y, to } of details.circles) {
       const i = route.findIndex((value, at) => at % 3 === 0 && value * 1000 > to);
       if (stage !== 2 || i < 3) continue;

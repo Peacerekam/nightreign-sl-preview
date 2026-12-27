@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { date, duration, number, plural, signed, time } from '../format.js';
+import { date, duration, number, plural, signed } from '../format.js';
+import { HeroIcon, NightlordIcon } from './GameIcon.jsx';
+import RunDetail from './RunDetail.jsx';
 
 const PAGE = 20;
 const LOST_AT = {
@@ -9,7 +11,7 @@ const LOST_AT = {
   night2: 'Night 2 boss',
   nightlord: 'Nightlord',
 };
-const EVERYTHING = { result: '', mode: '', nightlord: '' };
+const EVERYTHING = { result: '', mode: '', nightlord: '', everdark: '' };
 
 export default function History({ runs }) {
   const [filters, setFilters] = useState(EVERYTHING);
@@ -19,7 +21,8 @@ export default function History({ runs }) {
     (run) =>
       (!filters.result || run.won === (filters.result === 'won')) &&
       (!filters.mode || Boolean(run.deepOfNight) === (filters.mode === 'deep')) &&
-      (!filters.nightlord || run.nightlord.expedition === filters.nightlord),
+      (!filters.nightlord || run.nightlord.expedition === filters.nightlord) &&
+      (!filters.everdark || run.everdark === (filters.everdark === 'yes')),
   );
   const nightlords = [...new Set(runs.map((run) => run.nightlord.expedition))].sort();
   const wins = matching.filter((run) => run.won).length;
@@ -32,6 +35,7 @@ export default function History({ runs }) {
   return (
     <section className="panel">
       <h2>Expedition history</h2>
+      <p className="muted">Open one to see the route, the timeline and everyone’s equipment.</p>
       <div className="filters">
         <Filter label="Result" value={filters.result} onChange={filterBy('result')}>
           <option value="">Any result</option>
@@ -48,6 +52,11 @@ export default function History({ runs }) {
           {nightlords.map((name) => (
             <option key={name}>{name}</option>
           ))}
+        </Filter>
+        <Filter label="Everdark" value={filters.everdark} onChange={filterBy('everdark')}>
+          <option value="">Everdark or not</option>
+          <option value="yes">Everdark only</option>
+          <option value="no">Standard only</option>
         </Filter>
         <p className="muted" role="status">
           {plural(matching.length, 'expedition')}, {number(wins)} won
@@ -85,18 +94,13 @@ function Filter({ label, children, ...props }) {
   );
 }
 
-/** ["Bow", "Dagger", "Bow"] -> "Bow ×2, Dagger" */
-function listWeapons(classes) {
-  const counts = new Map();
-  for (const name of classes) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return [...counts].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(', ') || 'None';
-}
-
 function Run({ run }) {
-  const { won, nightlord, everdark, deepOfNight, players, startedAt, durationMs, endedIn } = run;
+  // Maps and timelines are heavy, so they are only built for runs that have been opened.
+  const [open, setOpen] = useState(false);
+  const { won, nightlord, everdark, deepOfNight, players, startedAt, durationMs, endedIn, deaths } = run;
   return (
     <li>
-      <details className={`run ${won ? 'is-won' : 'is-lost'}`}>
+      <details className={`run ${won ? 'is-won' : 'is-lost'}`} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>
           <span className="result">
             <span>
@@ -104,14 +108,30 @@ function Run({ run }) {
               {!won && endedIn && <small>{LOST_AT[endedIn]}</small>}
             </span>
           </span>
-          <span className="target">
+          <span className="target with-icon">
+            <NightlordIcon id={nightlord.id} everdark={everdark} size={48} />
             <span>
               {nightlord.expedition}
               {everdark && <span className="tag">Everdark</span>}
+              <small>{nightlord.name}</small>
             </span>
-            <small>{nightlord.name}</small>
           </span>
-          <span className="party">{players.map((player) => player.hero).join(', ')}</span>
+          <span className="party">
+            {players.map(({ hero }, i) => (
+              <span key={i} className="with-icon">
+                <HeroIcon id={hero.id} />
+                {hero.name}
+              </span>
+            ))}
+          </span>
+          <span className="deaths num">
+            {deaths !== null && (
+              <>
+                {number(deaths)}
+                <small>{deaths === 1 ? 'death' : 'deaths'}</small>
+              </>
+            )}
+          </span>
           <span className="rating num">
             {deepOfNight ? (
               <>
@@ -127,40 +147,7 @@ function Run({ run }) {
             <small>{duration(durationMs)} long</small>
           </span>
         </summary>
-        <div className="run-detail">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col">Nightfarer</th>
-                <th scope="col" className="num">
-                  Level
-                </th>
-                <th scope="col" className="num">
-                  Runes
-                </th>
-                <th scope="col">Weapons</th>
-              </tr>
-            </thead>
-            <tbody>
-              {players.map((player, seat) => (
-                <tr key={seat}>
-                  <th scope="row">{player.name}</th>
-                  <td>{player.hero}</td>
-                  <td className="num">{number(player.level)}</td>
-                  <td className="num">{number(player.runes)}</td>
-                  <td>{listWeapons(player.weaponClasses)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="muted">
-            Expedition {number(run.number)}
-            {startedAt && `, started at ${time(startedAt)}`}
-            {deepOfNight &&
-              `, rating ${number(deepOfNight.ratingBefore)} to ${number(deepOfNight.ratingAfter)}`}
-          </p>
-        </div>
+        {open && <RunDetail run={run} />}
       </details>
     </li>
   );

@@ -16,6 +16,15 @@ const KINDS = {
 };
 const KIND_OF = new Map(Object.entries(KINDS).flatMap(([kind, types]) => types.map((type) => [type, kind])));
 
+/** Deep of Night can hide things until late in the run, for a higher reward. */
+export const CONCEALED_NIGHTLORD = 11350;
+export const CONCEALED_MAP = 11360;
+/** Where the game's wording says too little: "Unable to identify target", "Map information missing". */
+const CLEARER_LINES = {
+  [CONCEALED_NIGHTLORD]: 'The Nightlord is concealed',
+  [CONCEALED_MAP]: 'The map is concealed',
+};
+
 /** The bosses that end day 1 and day 2, and the Nightlord. */
 const FELLED_NIGHT_BOSS = 10111;
 const ACQUIRED_QUALITY = { 1220: 'rare', 1230: 'legendary', 1240: 'unique' };
@@ -24,7 +33,7 @@ const PHASES = ['day1', 'night1', 'day2', 'night2', 'final'];
 export function describeTimeline(events, players) {
   let phase = null;
   return events.flatMap((event) => {
-    const line = eventLine(event.type);
+    const line = CLEARER_LINES[event.type] ?? eventLine(event.type);
     if (!line) return []; // Bookkeeping the game does not show either.
     const kind = KIND_OF.get(event.type) ?? 'world';
     if (kind === 'phase') phase = PHASES[event.type - KINDS.phase[0]];

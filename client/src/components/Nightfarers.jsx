@@ -1,9 +1,10 @@
 import { number, percent } from '../format.js';
 import Bar from './Bar.jsx';
+import { HeroIcon } from './GameIcon.jsx';
 
 export default function Nightfarers({ heroes }) {
   const played = heroes.filter(({ runs }) => runs > 0);
-  const unplayed = heroes.filter(({ runs }) => runs === 0).map(({ hero }) => hero);
+  const unplayed = heroes.filter(({ runs }) => runs === 0);
   const most = played[0]?.runs;
 
   return (
@@ -23,9 +24,14 @@ export default function Nightfarers({ heroes }) {
             </tr>
           </thead>
           <tbody>
-            {played.map(({ hero, runs, winRate }) => (
-              <tr key={hero}>
-                <th scope="row">{hero}</th>
+            {played.map(({ id, name, runs, winRate }) => (
+              <tr key={id}>
+                <th scope="row">
+                  <span className="with-icon">
+                    <HeroIcon id={id} size={36} />
+                    {name}
+                  </span>
+                </th>
                 <td className="bar-cell">
                   <Bar share={runs / most} />
                 </td>
@@ -38,7 +44,17 @@ export default function Nightfarers({ heroes }) {
       ) : (
         <p className="muted">No expeditions yet.</p>
       )}
-      {played.length > 0 && unplayed.length > 0 && <p className="muted">Not played yet: {unplayed.join(', ')}.</p>}
+      {played.length > 0 && unplayed.length > 0 && (
+        <p className="muted icon-list">
+          Not played yet:
+          {unplayed.map(({ id, name }) => (
+            <span key={id} className="with-icon">
+              <HeroIcon id={id} size={24} />
+              {name}
+            </span>
+          ))}
+        </p>
+      )}
     </section>
   );
 }

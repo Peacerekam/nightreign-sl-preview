@@ -3,7 +3,8 @@ import Profile from './components/Profile.jsx';
 import Upload from './components/Upload.jsx';
 
 // Lets a page refresh keep the profile. Lives in this tab only and goes when it closes.
-const STORAGE_KEY = 'nightreign-hub.profile';
+// Raise the number whenever the profile's shape changes, so old copies are ignored.
+const STORAGE_KEY = 'nightreign-hub.profile.3';
 
 function restoreProfile() {
   try {

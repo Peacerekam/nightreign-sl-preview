@@ -17,7 +17,7 @@ with an MD5 of bytes `4 .. length-28`, then 12 bytes of padding.
 |---|---|
 | 0 | The character: inventory, relics, lifetime statistics |
 | 10 | Menu profile: Steam ID (`0x08`), character name (`0x1962`), expedition log (`RSCL`) |
-| 12 | `RSLT`: one compressed (DCX/zlib) detail file per logged expedition. **Not decoded yet** |
+| 12 | `RSLT`: one compressed detail file per logged expedition, with route and event log |
 
 ## Entry 0: lifetime statistics
 
@@ -50,15 +50,40 @@ number. Pinned runs are never overwritten, which is why very old ones can still 
 | `0x2D` | u8 | 2 = Deep of Night (0 and 1 are normal; 1 only appears with Night Aspect) |
 | `0x2E` | u8 | Nightlord ID |
 | `0x2F` | u8 | 1 = Everdark |
-| `0x30` | 5 x u32 | Party totals, meaning **not confirmed** |
+| `0x30` | 5 x u32 | Party totals: enemies felled, great enemies felled, treasure, graces, rescues |
 | `0x44` | u8 | Depth the match was played at |
 | `0x58` | 3 x `0x250` | Players, save owner first |
 | `0x748` / `0x749` | u8 / u16 | Depth / rating before |
 | `0x74C` / `0x74D` | u8 / u16 | Depth / rating after |
 
-Player block: name `0x04`, Nightfarer ID `0x26` (u16), level `0x28`, runes `0x30`, five
-**unconfirmed** counters from `0x34`, and six weapons from `0x48` (`0x50` apart, ID first).
-Weapon ID / 1 000 000 is the weapon class, numbered as in Elden Ring.
+Player block: seat `0x00` (1-3, how events refer to the player), name `0x04`, Nightfarer ID `0x26`
+(u16), level `0x28`, flask charges `0x2C`, runes `0x30`, five **unidentified** counters from `0x34`,
+six weapons from `0x48` (`0x50` apart, ID first) and two talismans at `0x228` (ID in the low 28 bits).
+Weapon ID / 1 000 000 is the weapon class, numbered as in Elden Ring. The last two digits are the
+upgrade level: 41750002 is weapon 41750000 at +2.
+
+## Entry 12: details of each expedition
+
+Slots of `0x8C04` bytes start at `0x14`: `[u32 size][DCX file]`, zlib inside. Unpacked, in order:
+
+| Part | Layout |
+|---|---|
+| Header | u32 version, u32 run number, u8 circle count |
+| Night's circles | 22 bytes: u8 day, u8 stage, f32 radius, f32 x, f32 y, u32 from ms, u32 to ms |
+| Map | u32 layout seed, u8 map: 0 Limveld, 1 Mountaintop, 2 Crater, 3 Rotted Woods, 4 Great Hollow, 5 Noklateo |
+| Markers | u16 count, then 12 bytes: u32 ID, u8 kind, 3 bytes, u16 time, u16 time. Kind 0: y and x packed in 12 bits each. Kind 2: the marker's icon changes to the number in the last two of the 3 bytes |
+| Marker icons | u16 count, then 10 bytes: u32 marker ID, u16 icon, u16 flags, u16 affinity icon |
+| Routes | Three lists, save owner first, others in player order: u16 count, then u32 ms and u32 position (x in the top 12 bits, y in the next 12). 0 means no position |
+| Events | u16 count, then 25 bytes: u32 ms, u32 type, u8 subject kind, u32 subject ID, f32 x, f32 y, i32 slot |
+| Rest | Equipment and effects. **Not decoded** |
+
+Positions are metres from the top-left of the map picture (1536 x 1536). Packed ones are 12-bit
+floats: `2^(e + 3) * (1 + m / 256) - 8`, with `e` the top 4 bits and `m` the low 8.
+
+Event types are row IDs of the game's `UserDispLogParam` table, whose third field is the line the
+in-game timeline shows. Subject kinds: 1 enemy (`NpcName`), 3 weapon, 5 player seat. The log belongs
+to the save's owner: it has their deaths (5011-5013) and only the rescues they took part in
+(5001 rescued by, 5005 rescued). **Teammates' deaths are not recorded.**
 
 ## Evidence
 
@@ -71,10 +96,18 @@ Weapon ID / 1 000 000 is the weapon class, numbered as in Elden Ring.
   7 = staves, 8 = katanas...).
 - **Nightlord IDs 0-7 and Everdark:** runs on 19 June, 3 July and 7 August 2025 fall on the Everdark
   releases of Gaping Jaw, Sentient Pest and Fissure in the Fog. ID 7 is never Everdark.
-- **Nightlord IDs 8 and 9 (DLC):** told apart by 8 having an Everdark version and 9 not having one.
-  This is the least directly proven part.
+- **Nightlord IDs 8 and 9 (DLC):** the game's own `NightBossMenuParam` names them Balancers and Dreglord.
 - **Local time:** run start + duration lands just before the file's own modified time in local time,
   and would be after it in UTC.
+
+- **Party totals:** between two snapshots the lifetime counters grew by 461, 52, 141, 46 and 28,
+  exactly the sums over the three normal runs in between.
+- **Flask charges:** 3 plus the "Added a charge to flask" events in 208 of 209 runs.
+- **Rescue direction:** before 5001 the owner had barely moved, before 5005 the teammate had.
+- **Route order:** at each rescue the teammate named is a median 3.6 m away; 10.4 m if swapped.
+- **Positions:** players are inside the 40 m circle when each night closes, as the game forces them to be.
+- **Concealment (events 11350 and 11360):** counting +100 for each, the published rating rules give
+  the exact rating change of all 107 Deep of Night victories.
 
 ## After a game patch
 

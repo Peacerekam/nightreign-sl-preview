@@ -93,16 +93,41 @@ function readDetail(file) {
   return { mapId, circles: circles.filter(({ stage }) => stage > 0), markers: finalMarkers(markers, icons), routes, events };
 }
 
-/** Flat [seconds, x, y, seconds, x, y...], leaving out points where the player had not moved. */
+/**
+ * One list per unbroken stretch, each a flat [seconds, x, y, seconds, x, y...].
+ * Points where the player had not moved are left out. The game stores 0,0 while
+ * it has no position for someone, which is what ends a stretch.
+ */
 function readRoute(offsets, file) {
-  const route = [];
-  offsets.forEach((p, i) => {
+  const stretches = [];
+  let current = null;
+  let pending = null;
+  const finish = () => {
+    if (pending) current.push(...pending);
+    pending = null;
+    current = null;
+  };
+  for (const p of offsets) {
     const position = file.readUInt32LE(p + 4);
-    const [x, y] = [unpackCoordinate(position >>> 20), unpackCoordinate((position >>> 8) & 0xfff)];
-    const moved = route.length === 0 || x !== route.at(-2) || y !== route.at(-1);
-    if (moved || i === offsets.length - 1) route.push(Math.round(file.readUInt32LE(p) / 1000), x, y);
-  });
-  return route;
+    if (position >>> 8 === 0) {
+      finish();
+      continue;
+    }
+    const point = [
+      Math.round(file.readUInt32LE(p) / 1000),
+      unpackCoordinate(position >>> 20),
+      unpackCoordinate((position >>> 8) & 0xfff),
+    ];
+    if (current && point[1] === current.at(-2) && point[2] === current.at(-1)) {
+      pending = point; // Standing still. Only the last such point matters, to show for how long.
+      continue;
+    }
+    if (!current) stretches.push((current = []));
+    current.push(...point);
+    pending = null;
+  }
+  if (current) finish();
+  return stretches;
 }
 
 /**

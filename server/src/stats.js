@@ -8,7 +8,7 @@ import {
   talisman,
   weapon,
 } from './save/gameData.js';
-import { describeTimeline } from './timeline.js';
+import { CONCEALED_MAP, CONCEALED_NIGHTLORD, describeTimeline } from './timeline.js';
 
 /** Fewest runs before a win rate is worth calling someone's best or worst matchup. */
 export const MIN_RUNS_FOR_MATCHUP = 4;
@@ -38,6 +38,7 @@ function describeRun({ nightlordId, players, details, ...run }) {
     countWhere(timeline, (event) => event.kind === kind && (player === undefined || event.player === player));
   return {
     ...run,
+    deepOfNight: run.deepOfNight && { ...run.deepOfNight, gains: explainGain(run, details) },
     nightlord: { id: nightlordId, ...nightlord(nightlordId) },
     // The game only logs deaths of the save's owner, and rescues the owner took part in.
     deaths: details ? count('died') : null,
@@ -58,6 +59,25 @@ function describeRun({ nightlordId, players, details, ...run }) {
       routes: details.routes.slice(0, players.length),
     },
   };
+}
+
+/**
+ * What a Deep of Night victory was worth, piece by piece. Defeats are not
+ * explained: protection from losing a Depth and absent teammates change them in
+ * ways the save does not record.
+ */
+function explainGain({ won, deepOfNight }, details) {
+  if (!won || !details) return null;
+  const { matchDepth, depthBefore, ratingBefore, ratingAfter } = deepOfNight;
+  const happened = (type) => details.events.some((event) => event.type === type);
+  const gains = [
+    { reason: 'victory', points: 200 },
+    { reason: matchDepth > depthBefore ? 'aboveDepth' : 'belowDepth', points: 50 * (matchDepth - depthBefore) },
+    { reason: 'concealedNightlord', points: happened(CONCEALED_NIGHTLORD) ? 100 : 0 },
+    { reason: 'concealedMap', points: happened(CONCEALED_MAP) ? 100 : 0 },
+  ].filter(({ points }) => points !== 0);
+  // If the game's rules ever change, say nothing rather than something wrong.
+  return sum(gains.map(({ points }) => points)) === ratingAfter - ratingBefore ? gains : null;
 }
 
 /** From the start of the final day to the Nightlord's fall, so preparing for the fight counts too. */

@@ -22,7 +22,11 @@ test('reads the map, the circles, routes and events of a run', () => {
       [0, 1, 367.7, 682.3, 521.2, 260_900, 440_982],
     ],
     routes: [
-      [[1_919, 0x550, 0x719], [3_839, 0x550, 0x719], [5_764, 0x551, 0x708], [7_668, 0x551, 0x708]],
+      [
+        [1_919, 0x550, 0x719], [3_839, 0x550, 0x719], [5_764, 0x551, 0x708], [7_668, 0x551, 0x708],
+        [9_600, 0, 0], [11_500, 0, 0],
+        [13_400, 0x550, 0x719], [15_300, 0x550, 0x719], [17_200, 0x551, 0x708],
+      ],
       [[4_804, 0x557, 0x70b]],
     ],
     events: [
@@ -32,9 +36,12 @@ test('reads the map, the circles, routes and events of a run', () => {
   });
   assert.equal(details.mapId, 4);
   assert.deepEqual(details.circles, [{ day: 1, stage: 1, radius: 368, x: 682, y: 521, from: 260_900, to: 440_982 }]);
-  // The second point repeats the first and is dropped; the last is kept to mark when the route ends.
-  assert.deepEqual(details.routes[0], [2, 329, 1118, 6, 330, 1050, 8, 330, 1050]);
-  assert.equal(details.routes[1].length, 3);
+  // Repeated points are dropped, except the one that ends a stretch. 0,0 means "no position", not a place.
+  assert.deepEqual(details.routes[0], [
+    [2, 329, 1118, 6, 330, 1050, 8, 330, 1050],
+    [13, 329, 1118, 17, 330, 1050],
+  ]);
+  assert.deepEqual(details.routes[1], [[5, 336, 1062]]);
   assert.deepEqual(details.routes[2], []);
   assert.deepEqual(details.events[0].x, null);
   assert.deepEqual(details.events[1], { at: 119_044, type: 5005, subject: 'player', subjectId: 3, x: 520, y: 840 });

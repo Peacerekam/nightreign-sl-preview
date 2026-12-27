@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { date, number, signed } from '../format.js';
+import { NightlordIcon } from './GameIcon.jsx';
 
 const DEPTH_FLOORS = [0, 1000, 2000, 4000, 6000];
 const HEIGHT = 240;
@@ -82,8 +83,10 @@ export default function RatingChart({ series }) {
           <strong>
             {number(point.ratingAfter)} ({signed(point.ratingAfter - point.ratingBefore)})
           </strong>
-          <span>
-            {point.won ? 'Victory' : 'Defeat'}, {point.nightlord}
+          <span className="with-icon">
+            <NightlordIcon id={point.nightlord.id} everdark={point.everdark} size={28} />
+            {point.won ? 'Victory' : 'Defeat'}, {point.everdark && 'Everdark '}
+            {point.nightlord.expedition}
           </span>
           <span>{date(point.startedAt)}</span>
         </div>
