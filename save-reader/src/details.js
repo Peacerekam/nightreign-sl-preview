@@ -1,4 +1,4 @@
-import { inflateSync } from 'node:zlib';
+import { asciiBytes, Bytes } from './bytes.js';
 import { SaveFormatError } from './container.js';
 
 /*
@@ -14,7 +14,7 @@ const ROUTE_POINT_SIZE = 8;
 const EVENT_SIZE = 25;
 const PLAYERS = 3;
 
-/** Real files are about 20 KB. The limit stops a crafted upload from inflating without end. */
+/** Real files are about 20 KB. The limit stops a crafted file from inflating without end. */
 const MAX_DETAIL_SIZE = 1024 * 1024;
 
 const MARKER_ADDED = 0;
@@ -24,32 +24,52 @@ const MARKER_CHANGED = 2;
 const SUBJECTS = { 1: 'enemy', 3: 'weapon', 5: 'player' };
 
 /** Returns a Map of run number to details. */
-export function parseDetails(entry) {
-  if (entry.toString('latin1', 4, 8) !== 'RSLT') throw new SaveFormatError('This save has no expedition details.');
-  const details = new Map();
+export async function parseDetails(entry) {
+  if (entry.ascii(4, 4) !== 'RSLT') throw new SaveFormatError('This save has no expedition details.');
+  const files = [];
   for (let i = 0; i < SLOT.count; i += 1) {
     const at = SLOT.first + i * SLOT.size;
     if (at + 4 > entry.length) break;
-    const size = entry.readUInt32LE(at);
+    const size = entry.u32(at);
     if (size === 0 || size > SLOT.size) continue; // Never used.
-    const file = decompress(entry.subarray(at + 4, at + 4 + size));
-    details.set(file.readUInt32LE(4), readDetail(file));
+    files.push(decompress(entry.slice(at + 4, at + 4 + size)));
   }
-  return details;
+  return new Map((await Promise.all(files)).map((file) => [file.u32(4), readDetail(file)]));
 }
 
-function decompress(dcx) {
-  const sizes = dcx.indexOf('DCS\0', 0, 'latin1');
-  const data = dcx.indexOf('DCA\0', 0, 'latin1');
-  if (dcx.toString('latin1', 0, 4) !== 'DCX\0' || sizes === -1 || data === -1) {
+async function decompress(dcx) {
+  const sizes = dcx.indexOf(asciiBytes('DCS\0'));
+  const data = dcx.indexOf(asciiBytes('DCA\0'));
+  if (dcx.ascii(0, 4) !== 'DCX\0' || sizes === -1 || data === -1) {
     throw new SaveFormatError('The expedition details are damaged.');
   }
-  const packedSize = dcx.readUInt32BE(sizes + 8);
+  const packedSize = dcx.u32BigEndian(sizes + 8);
   try {
-    return inflateSync(dcx.subarray(data + 8, data + 8 + packedSize), { maxOutputLength: MAX_DETAIL_SIZE });
+    return await inflate(dcx.slice(data + 8, data + 8 + packedSize));
   } catch {
     throw new SaveFormatError('The expedition details are damaged.');
   }
+}
+
+async function inflate({ array }) {
+  const reader = new Blob([array]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const chunks = [];
+  let size = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.length;
+    if (size > MAX_DETAIL_SIZE) {
+      await reader.cancel();
+      throw new RangeError('Too much data');
+    }
+    chunks.push(next.value);
+  }
+  const output = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, at);
+    at += chunk.length;
+  }
+  return new Bytes(output);
 }
 
 function readDetail(file) {
@@ -61,31 +81,31 @@ function readDetail(file) {
   };
   const count = () => {
     at += 2;
-    return file.readUInt16LE(at - 2);
+    return file.u16(at - 2);
   };
 
   at += 1;
-  const circles = list(file[8], CIRCLE_SIZE, (p) => ({
-    day: file[p] + 1,
-    stage: file[p + 1],
-    radius: Math.round(file.readFloatLE(p + 2)),
-    x: Math.round(file.readFloatLE(p + 6)),
-    y: Math.round(file.readFloatLE(p + 10)),
-    from: file.readUInt32LE(p + 14),
-    to: file.readUInt32LE(p + 18),
+  const circles = list(file.u8(8), CIRCLE_SIZE, (p) => ({
+    day: file.u8(p) + 1,
+    stage: file.u8(p + 1),
+    radius: Math.round(file.f32(p + 2)),
+    x: Math.round(file.f32(p + 6)),
+    y: Math.round(file.f32(p + 10)),
+    from: file.u32(p + 14),
+    to: file.u32(p + 18),
   }));
   at += 4; // Seed of the map layout.
-  const mapId = file[at];
+  const mapId = file.u8(at);
   at += 1;
   const markers = list(count(), MARKER_SIZE, (p) => ({
-    id: file.readUInt32LE(p),
-    kind: file[p + 4],
+    id: file.u32(p),
+    kind: file.u8(p + 4),
     // Two packed coordinates, or the marker's new icon when it changes.
-    y: unpackCoordinate(file.readUInt16LE(p + 5) & 0xfff),
-    x: unpackCoordinate(file.readUInt16LE(p + 6) >> 4),
-    icon: file.readUInt16LE(p + 6),
+    y: unpackCoordinate(file.u16(p + 5) & 0xfff),
+    x: unpackCoordinate(file.u16(p + 6) >> 4),
+    icon: file.u16(p + 6),
   }));
-  const icons = new Map(list(count(), MARKER_ICON_SIZE, (p) => [file.readUInt32LE(p), file.readUInt16LE(p + 4)]));
+  const icons = new Map(list(count(), MARKER_ICON_SIZE, (p) => [file.u32(p), file.u16(p + 4)]));
   const routes = [];
   for (let i = 0; i < PLAYERS; i += 1) routes.push(readRoute(list(count(), ROUTE_POINT_SIZE, (p) => p), file));
   const events = list(count(), EVENT_SIZE, (p) => readEvent(file, p));
@@ -108,13 +128,13 @@ function readRoute(offsets, file) {
     current = null;
   };
   for (const p of offsets) {
-    const position = file.readUInt32LE(p + 4);
+    const position = file.u32(p + 4);
     if (position >>> 8 === 0) {
       finish();
       continue;
     }
     const point = [
-      Math.round(file.readUInt32LE(p) / 1000),
+      Math.round(file.u32(p) / 1000),
       unpackCoordinate(position >>> 20),
       unpackCoordinate((position >>> 8) & 0xfff),
     ];
@@ -153,13 +173,13 @@ function finalMarkers(markers, icons) {
 }
 
 function readEvent(file, p) {
-  const [x, y] = [file.readFloatLE(p + 13), file.readFloatLE(p + 17)];
+  const [x, y] = [file.f32(p + 13), file.f32(p + 17)];
   const placed = x !== 0 || y !== 0;
   return {
-    at: file.readUInt32LE(p),
-    type: file.readUInt32LE(p + 4),
-    subject: SUBJECTS[file[p + 8]] ?? null,
-    subjectId: file.readUInt32LE(p + 9),
+    at: file.u32(p),
+    type: file.u32(p + 4),
+    subject: SUBJECTS[file.u8(p + 8)] ?? null,
+    subjectId: file.u32(p + 9),
     x: placed ? Math.round(x) : null,
     y: placed ? Math.round(y) : null,
   };

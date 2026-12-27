@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SaveFormatError } from '../src/save/container.js';
-import { parseSave } from '../src/save/profile.js';
+import { SaveFormatError } from '../src/container.js';
+import { parseSave } from '../src/profile.js';
 import { fakePlayer, fakeRun, fakeSave } from './fakeSave.js';
 
-test('reads lifetime counters and Deep of Night standing', () => {
-  const save = parseSave(
+test('reads lifetime counters and Deep of Night standing', async () => {
+  const save = await parseSave(
     fakeSave({
       character: {
         rating: 6000, peakRating: 6950, peakDepth: 5,
@@ -26,15 +26,15 @@ test('reads lifetime counters and Deep of Night standing', () => {
   assert.deepEqual(save.lifetime.nightlords[8], { id: 8, wins: 3, everdarkWins: 2 });
 });
 
-test('finds the character wherever the inventory pushes it', () => {
+test('finds the character wherever the inventory pushes it', async () => {
   for (const namePosition of [0x3001, 0x16720, 0x26358]) {
-    const save = parseSave(fakeSave({ namePosition, character: { runs: 7 } }));
+    const save = await parseSave(fakeSave({ namePosition, character: { runs: 7 } }));
     assert.equal(save.lifetime.runs, 7);
   }
 });
 
-test('reads the expedition log oldest first, whatever order the slots are in', () => {
-  const { runs } = parseSave(
+test('reads the expedition log oldest first, whatever order the slots are in', async () => {
+  const { runs } = await parseSave(
     fakeSave({
       runs: [
         fakeRun({ number: 102, won: false, endedIn: 1 }),
@@ -75,7 +75,7 @@ test('reads the expedition log oldest first, whatever order the slots are in', (
   assert.equal(runs[1].deepOfNight, null);
 });
 
-test('rejects files that are not intact Nightreign saves', () => {
+test('rejects files that are not intact Nightreign saves', async () => {
   const good = fakeSave();
   const badFiles = {
     empty: Buffer.alloc(0),
@@ -86,12 +86,12 @@ test('rejects files that are not intact Nightreign saves', () => {
     'no character': fakeSave({ name: '' }),
   };
   for (const [label, file] of Object.entries(badFiles)) {
-    assert.throws(() => parseSave(file), SaveFormatError, label);
+    await assert.rejects(parseSave(file), SaveFormatError, label);
   }
 });
 
-test('rejects a save whose character data was altered after saving', () => {
+test('rejects a save whose character data was altered after saving', async () => {
   const file = fakeSave();
   file[0x40 + 14 * 0x20 + 0x1000] ^= 0xff;
-  assert.throws(() => parseSave(file), /did not decrypt cleanly/);
+  await assert.rejects(parseSave(file), /did not decrypt cleanly/);
 });

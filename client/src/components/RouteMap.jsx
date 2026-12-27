@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import EventMark, { hasMark } from './EventMark.jsx';
+import { gamePicture } from './GameIcon.jsx';
 
 /** The map is 1536 m across. Its edges are empty sea, so they are cropped. */
 const VIEW = { x: 60, y: 50, size: 1320 };
@@ -20,12 +21,12 @@ export default function RouteMap({ run, now, selected, onSelect }) {
       role="img"
       aria-label={`Map of ${map.name} with the routes of ${run.players.map(({ name }) => name).join(', ')}`}
     >
-      <image href={`/game/maps/${map.id}.webp`} width="1536" height="1536" />
+      <image href={gamePicture(`maps/${map.id}`)} width="1536" height="1536" />
       {markers.map(({ icon, x, y }) => (
         <image
           key={`${x},${y}`}
           className="map-marker"
-          href={`/game/markers/${icon}.webp`}
+          href={gamePicture(`markers/${icon}`)}
           x={x - MARKER_SIZE / 2}
           y={y - MARKER_SIZE / 2}
           width={MARKER_SIZE}

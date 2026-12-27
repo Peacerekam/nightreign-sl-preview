@@ -23,4 +23,10 @@ export function duration(ms) {
 export const date = (iso) => iso.slice(0, 10);
 export const time = (iso) => iso.slice(11, 16);
 
+/** A moment on this computer's clock, as 2026-04-15. */
+export function localDate(ms) {
+  const day = new Date(ms);
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+}
+
 export const plural = (count, one, many = `${one}s`) => `${number(count)}${NBSP}${count === 1 ? one : many}`;

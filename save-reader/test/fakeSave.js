@@ -195,6 +195,7 @@ function pack(entries) {
   const sealed = entries.map((content) => {
     const padded = Buffer.alloc(Math.ceil((content.length + 32) / 16) * 16);
     content.copy(padded);
+    padded.fill(12, padded.length - 12); // Standard PKCS#7 padding, as the game writes it.
     const md5At = padded.length - 28;
     createHash('md5').update(padded.subarray(4, md5At)).digest().copy(padded, md5At);
     const iv = randomBytes(16);

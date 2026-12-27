@@ -7,7 +7,7 @@ import {
   nightlord,
   talisman,
   weapon,
-} from './save/gameData.js';
+} from './gameData.js';
 import { CONCEALED_MAP, CONCEALED_NIGHTLORD, describeTimeline } from './timeline.js';
 
 /** Fewest runs before a win rate is worth calling someone's best or worst matchup. */

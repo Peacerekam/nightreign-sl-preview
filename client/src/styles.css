@@ -139,8 +139,26 @@ main {
   padding: 0 1rem 4rem;
 }
 
-/* Upload */
-.upload {
+.save-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+.save-controls .muted {
+  font-size: 0.8125rem;
+}
+footer {
+  max-width: 1112px;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+/* Welcome */
+.welcome {
   max-width: 620px;
   margin: clamp(2rem, 10vh, 7rem) auto 0;
   display: grid;
@@ -165,12 +183,19 @@ main {
 }
 .dropzone:hover,
 .dropzone.is-dragging,
-.dropzone:focus-within {
+.file-picker:focus-within {
   border-color: var(--gold-ink);
   background: var(--raised);
 }
-.dropzone input {
+.file-picker {
+  position: relative;
+}
+.button.file-picker {
+  display: inline-block;
+}
+.file-picker input {
   position: absolute;
+  width: 1px;
   opacity: 0;
   pointer-events: none;
 }

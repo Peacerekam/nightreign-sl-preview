@@ -1,0 +1,62 @@
+import { useState } from 'react';
+import FilePicker from './FilePicker.jsx';
+
+const SAVE_FOLDER = '%APPDATA%\\Nightreign';
+
+export default function Welcome({ busy, error, onFile }) {
+  const [dragging, setDragging] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function copyFolder() {
+    try {
+      await navigator.clipboard.writeText(SAVE_FOLDER);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <section className="welcome">
+      <h1>See your expeditions laid out</h1>
+      <p className="lead">
+        Open your Nightreign save to see your Deep of Night rating, how you fare against each Nightlord, and the route
+        and timeline of your last 100 expeditions.
+      </p>
+
+      <FilePicker
+        className={`dropzone${dragging ? ' is-dragging' : ''}`}
+        onFile={onFile}
+        disabled={busy}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          if (!busy) onFile(event.dataTransfer.files[0]);
+        }}
+      >
+        <strong>{busy ? 'Reading your save…' : 'Choose NR0000.sl2'}</strong>
+        <span>or drop it here</span>
+      </FilePicker>
+
+      <p role="alert" className="error">
+        {error}
+      </p>
+
+      <p className="hint">
+        On PC it is in a numbered folder inside <code>{SAVE_FOLDER}</code>{' '}
+        <button type="button" className="link" onClick={copyFolder}>
+          {copied ? 'Copied' : 'Copy path'}
+        </button>
+      </p>
+      <p className="hint">
+        Your save never leaves this computer. This browser reads it, without changing it, and keeps a copy so your
+        profile is here next time. You can remove that copy whenever you like.
+      </p>
+    </section>
+  );
+}

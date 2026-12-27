@@ -1,4 +1,4 @@
-import { enemyName, eventLine, weapon } from './save/gameData.js';
+import { enemyName, eventLine, weapon } from './gameData.js';
 
 /*
  * Turns the raw event log into lines to show. The wording is the game's own;

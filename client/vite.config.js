@@ -3,10 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
-  server: {
-    host: '127.0.0.1',
-    port: 5173,
-    strictPort: true,
-    proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 4000}` },
-  },
+  // Relative addresses, because GitHub Pages serves the site from /<repository>/ rather than /.
+  base: './',
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
 });

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSave } from '../src/save/profile.js';
-import { buildProfile } from '../src/stats.js';
+import { readProfile } from '../src/index.js';
 import { fakePlayer, fakeRun, fakeSave } from './fakeSave.js';
 
 const me = fakePlayer({ heroId: 3, weaponIds: [41_040_000, 41_750_002, 1_000_000] });
@@ -9,11 +8,11 @@ const friend = fakePlayer({ seat: 1, name: 'Friend', weaponIds: [] });
 
 function profile(runs, character) {
   const numbered = runs.map((run, i) => fakeRun({ number: i + 1, players: [me, friend], ...run }));
-  return buildProfile(parseSave(fakeSave({ runs: numbered, character })));
+  return readProfile(fakeSave({ runs: numbered, character }));
 }
 
-test('win rate per Nightlord, with Everdark split out', () => {
-  const { recorded } = profile([
+test('win rate per Nightlord, with Everdark split out', async () => {
+  const { recorded } = await profile([
     { nightlordId: 1, won: true },
     { nightlordId: 1, won: false, everdark: true },
     { nightlordId: 1, won: true, everdark: true },
@@ -26,8 +25,8 @@ test('win rate per Nightlord, with Everdark split out', () => {
   assert.equal(recorded.nightlords[5].winRate, null);
 });
 
-test('one unlucky run does not make a Nightlord the toughest', () => {
-  const { recorded } = profile([
+test('one unlucky run does not make a Nightlord the toughest', async () => {
+  const { recorded } = await profile([
     { nightlordId: 3, won: false },
     ...[true, false, false, false].map((won) => ({ nightlordId: 4, won })),
     ...[true, true, true, false].map((won) => ({ nightlordId: 5, won })),
@@ -36,17 +35,17 @@ test('one unlucky run does not make a Nightlord the toughest', () => {
   assert.equal(recorded.easiest.expedition, 'Darkdrift Knight');
 });
 
-test('counts a weapon type once per run, and companions without the owner', () => {
-  const { recorded } = profile([{ won: true }, { won: false, endedIn: 1 }]);
+test('counts a weapon type once per run, and companions without the owner', async () => {
+  const { recorded } = await profile([{ won: true }, { won: false, endedIn: 1 }]);
   assert.deepEqual(recorded.weaponTypes.map(({ name, runs }) => [name, runs]), [['Bow', 2], ['Dagger', 2]]);
   assert.deepEqual(recorded.weapons.map(({ name }) => name).sort(), ['Dagger', "Ironeye's Bow", 'Serpent Bow']);
   assert.deepEqual(recorded.companions, [{ name: 'Friend', runs: 2, wins: 1, winRate: 0.5 }]);
   assert.deepEqual(recorded.lossesBy, [{ name: 'night1', runs: 1 }]);
 });
 
-test('newest run comes first and Deep of Night series stays in order', () => {
+test('newest run comes first and Deep of Night series stays in order', async () => {
   const deep = (before, after) => ({ mode: 2, deepOfNight: { matchDepth: 3, before, after } });
-  const { runs, deepOfNight } = profile(
+  const { runs, deepOfNight } = await profile(
     [deep([3, 3800], [4, 4000]), {}, deep([4, 4000], [3, 3750])],
     { rating: 3750, peakRating: 4000, peakDepth: 4 },
   );
@@ -55,8 +54,8 @@ test('newest run comes first and Deep of Night series stays in order', () => {
   assert.deepEqual(deepOfNight.series.map((point) => point.ratingAfter), [4000, 3750]);
 });
 
-test('a brand new character has an empty profile rather than an error', () => {
-  const empty = buildProfile(parseSave(fakeSave()));
+test('a brand new character has an empty profile rather than an error', async () => {
+  const empty = await readProfile(fakeSave());
   assert.equal(empty.deepOfNight, null);
   assert.equal(empty.lifetime.winRate, null);
   assert.equal(empty.recorded.runs, 0);
@@ -66,8 +65,8 @@ test('a brand new character has an empty profile rather than an error', () => {
   assert.equal(empty.recorded.everdark.possible, 0);
 });
 
-test('a losing streak cannot jump the gap left by old pinned runs', () => {
-  const { recorded } = profile([
+test('a losing streak cannot jump the gap left by old pinned runs', async () => {
+  const { recorded } = await profile([
     { number: 3, won: false, pinned: true },
     { number: 90, won: false },
     { number: 91, won: false },
@@ -78,8 +77,8 @@ test('a losing streak cannot jump the gap left by old pinned runs', () => {
   assert.equal(recorded.olderPinned, 1);
 });
 
-test('Everdark odds leave out Nightlords that have no Everdark version', () => {
-  const { recorded } = profile([
+test('Everdark odds leave out Nightlords that have no Everdark version', async () => {
+  const { recorded } = await profile([
     { nightlordId: 7 },
     { nightlordId: 9 },
     { nightlordId: 0, everdark: true, won: false },
@@ -91,14 +90,14 @@ test('Everdark odds leave out Nightlords that have no Everdark version', () => {
   assert.equal(recorded.everdark.deepOfNight.possible, 1);
 });
 
-test('times: fastest, longest and average victory, and the final day on its own', () => {
+test('times: fastest, longest and average victory, and the final day on its own', async () => {
   const details = {
     events: [
       [1_800_000, 9104],
       [2_100_000, 10111, 1, 907_610_000],
     ],
   };
-  const { recorded, runs } = profile([
+  const { recorded, runs } = await profile([
     { nightlordId: 5, durationMs: 2_000_000 },
     { nightlordId: 5, durationMs: 2_200_000, details },
     { nightlordId: 5, durationMs: 900_000, won: false, details },
@@ -110,8 +109,8 @@ test('times: fastest, longest and average victory, and the final day on its own'
   assert.equal(runs[0].finalDayMs, null);
 });
 
-test('deaths, rescues and night bosses come from the event log', () => {
-  const { recorded, runs } = profile([
+test('deaths, rescues and night bosses come from the event log', async () => {
+  const { recorded, runs } = await profile([
     {
       won: false,
       endedIn: 3,
@@ -146,14 +145,14 @@ test('deaths, rescues and night bosses come from the event log', () => {
   );
 });
 
-test('explains what a Deep of Night victory was worth, or keeps quiet when it cannot', () => {
+test('explains what a Deep of Night victory was worth, or keeps quiet when it cannot', async () => {
   const deep = (after, overrides) => ({
     mode: 2,
     deepOfNight: { matchDepth: 4, before: [5, 6000], after: [5, after] },
     details: { events: [[0, 11350]] },
     ...overrides,
   });
-  const { runs } = profile([deep(6250), deep(6999), deep(6000, { won: false })]);
+  const { runs } = await profile([deep(6250), deep(6999), deep(6000, { won: false })]);
   const [lost, unexplained, won] = runs.map((run) => run.deepOfNight.gains);
   assert.deepEqual(won, [
     { reason: 'victory', points: 200 },

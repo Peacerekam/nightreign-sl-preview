@@ -1,48 +1,45 @@
-import { useState } from 'react';
+import FilePicker from './components/FilePicker.jsx';
 import Profile from './components/Profile.jsx';
-import Upload from './components/Upload.jsx';
-
-// Lets a page refresh keep the profile. Lives in this tab only and goes when it closes.
-// Raise the number whenever the profile's shape changes, so old copies are ignored.
-const STORAGE_KEY = 'nightreign-hub.profile.3';
-
-function restoreProfile() {
-  try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function rememberProfile(profile) {
-  try {
-    if (profile) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    else sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage can be full or blocked. The profile still shows, it just won't survive a refresh.
-  }
-}
+import Welcome from './components/Welcome.jsx';
+import { localDate } from './format.js';
+import { useProfile } from './useProfile.js';
 
 export default function App() {
-  const [profile, setProfile] = useState(restoreProfile);
-
-  const show = (next) => {
-    setProfile(next);
-    rememberProfile(next);
-    window.scrollTo(0, 0);
-  };
+  const { starting, profile, modifiedAt, kept, busy, error, open, forget } = useProfile();
+  // Usually over in a blink. Showing the welcome page meanwhile would only make it flash by.
+  if (starting) return null;
 
   return (
     <>
       <header className="topbar">
         <span className="brand">Nightreign Hub</span>
         {profile && (
-          <button type="button" className="button" onClick={() => show(null)}>
-            Open another save
-          </button>
+          <div className="save-controls">
+            <span className="muted">
+              Save from {localDate(modifiedAt)}
+              {!kept && ', not kept: this browser would not store it'}
+            </span>
+            <FilePicker className="button" onFile={open} disabled={busy}>
+              {busy ? 'Reading…' : 'Open a newer save'}
+            </FilePicker>
+            <button type="button" className="button" onClick={forget}>
+              Remove from browser
+            </button>
+          </div>
         )}
       </header>
-      <main>{profile ? <Profile profile={profile} /> : <Upload onProfile={show} />}</main>
+      <main>
+        {profile && error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {profile ? <Profile profile={profile} /> : <Welcome busy={busy} error={error} onFile={open} />}
+      </main>
+      <footer>
+        Made by a fan. Not affiliated with or endorsed by FromSoftware or Bandai Namco. Names and artwork from ELDEN
+        RING NIGHTREIGN belong to them.
+      </footer>
     </>
   );
 }

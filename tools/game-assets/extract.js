@@ -2,7 +2,7 @@
  * Takes names, icons and maps from your own copy of the game:
  *   npm run extract-assets -- "D:\SteamLibrary\steamapps\common\ELDEN RING NIGHTREIGN\Game"
  *
- * Names go to server/src/save/gameNames.json, which is committed.
+ * Names go to save-reader/src/gameNames.json, which is committed.
  * Pictures go to client/public/game, which is not: they are FromSoftware's artwork.
  */
 import { createDecipheriv } from 'node:crypto';
@@ -16,7 +16,7 @@ import { decodeRegion } from './bc7.js';
 import { createDecompressor, listBinder, readText, readTextures } from './formats.js';
 
 const PICTURES = fileURLToPath(new URL('../../client/public/game/', import.meta.url));
-const NAMES = fileURLToPath(new URL('../../server/src/save/gameNames.json', import.meta.url));
+const NAMES = fileURLToPath(new URL('../../save-reader/src/gameNames.json', import.meta.url));
 const REGULATION_KEY = Buffer.from('9A8EE90C4C01A43168A17D9D75E4A7D02107EBCF43D5ACB0554F941601B57918', 'hex');
 
 /** Nightfarer IDs 1-10 and Nightlord IDs 0-9, as used in the save. */

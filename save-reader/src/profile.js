@@ -1,3 +1,4 @@
+import { asciiBytes, utf16Bytes } from './bytes.js';
 import { EXPECTED_ENTRIES, SaveFormatError, openSave } from './container.js';
 import { parseDetails } from './details.js';
 
@@ -23,6 +24,7 @@ const TABLE = { headerSize: 12, capacity: 1024, rowSize: 12, maxRows: 64 };
 /** Entry 10: the menu profile, with the character name and the expedition log. */
 const MENU = { entry: 10, name: 0x1962 };
 const NAME_BYTES = 0x22;
+const CHARACTER_ENTRY = 0;
 const DETAILS_ENTRY = 12;
 
 const LOG = { magic: 'RSCL', firstRecord: 0x1c, recordSize: 0x750, records: 100 };
@@ -71,7 +73,7 @@ const FILETIME_UNIX_EPOCH = 116444736000000000n;
  * Turns the bytes of an NR0000.sl2 file into plain data.
  * Throws SaveFormatError when the file is not a readable Nightreign save.
  */
-export function parseSave(file) {
+export async function parseSave(file) {
   const save = openSave(file);
   if (save.count !== EXPECTED_ENTRIES) {
     throw new SaveFormatError(
@@ -79,12 +81,14 @@ export function parseSave(file) {
     );
   }
   try {
-    const menu = save.read(MENU.entry);
-    const name = readName(menu, MENU.name);
+    const [character, menu, detailsEntry] = await Promise.all(
+      [CHARACTER_ENTRY, MENU.entry, DETAILS_ENTRY].map((entry) => save.read(entry)),
+    );
+    const name = menu.text(MENU.name, NAME_BYTES);
     if (!name) throw new SaveFormatError('This save has no character in it yet.');
-    const details = parseDetails(save.read(DETAILS_ENTRY));
+    const details = await parseDetails(detailsEntry);
     const runs = readExpeditionLog(menu).map((run) => ({ ...run, details: details.get(run.number) ?? null }));
-    return { name, ...readCharacter(save.read(0), name), runs };
+    return { name, ...readCharacter(character, name), runs };
   } catch (error) {
     // Reading past the end of an entry means the layout is not the one we know.
     if (error instanceof RangeError) {
@@ -94,24 +98,18 @@ export function parseSave(file) {
   }
 }
 
-function readName(buffer, at) {
-  const text = buffer.toString('utf16le', at, at + NAME_BYTES);
-  const end = text.indexOf('\0');
-  return end === -1 ? text : text.slice(0, end);
-}
-
 /**
  * Everything before the name varies in length (it holds the inventory), so we
  * find the name first, then confirm we have the right spot by checking that the
  * two per-ID tables are where they should be.
  */
 function readCharacter(character, name) {
-  const needle = Buffer.from(`${name}\0`, 'utf16le');
+  const needle = utf16Bytes(`${name}\0`);
   for (let at = character.indexOf(needle); at !== -1; at = character.indexOf(needle, at + 1)) {
     const heroes = readTable(character, at + CHARACTER.heroTable);
     const nightlords = readTable(character, at + CHARACTER.nightlordTable);
     if (heroes && nightlords) {
-      const u32 = (offset) => character.readUInt32LE(at + offset);
+      const u32 = (offset) => character.u32(at + offset);
       return {
         lifetime: {
           runs: u32(CHARACTER.runs),
@@ -137,58 +135,58 @@ function readCharacter(character, name) {
 /** [u32 tag][u32 capacity = 1024][u32 rows] then rows of [u8 id + 3 other bytes][u32][u32]. */
 function readTable(buffer, at) {
   if (at + TABLE.headerSize > buffer.length) return null;
-  const rows = buffer.readUInt32LE(at + 8);
-  if (buffer.readUInt32LE(at + 4) !== TABLE.capacity || rows === 0 || rows > TABLE.maxRows) return null;
+  const rows = buffer.u32(at + 8);
+  if (buffer.u32(at + 4) !== TABLE.capacity || rows === 0 || rows > TABLE.maxRows) return null;
   return Array.from({ length: rows }, (_, i) => {
     const row = at + TABLE.headerSize + i * TABLE.rowSize;
-    return { id: buffer[row], a: buffer.readUInt32LE(row + 4), b: buffer.readUInt32LE(row + 8) };
+    return { id: buffer.u8(row), a: buffer.u32(row + 4), b: buffer.u32(row + 8) };
   });
 }
 
 /** The in-game "result history": a ring buffer of the last 100 expeditions, returned oldest first. */
 function readExpeditionLog(menu) {
-  const log = menu.indexOf(LOG.magic, 0, 'latin1');
+  const log = menu.indexOf(asciiBytes(LOG.magic));
   if (log === -1) throw new SaveFormatError('This save has no expedition history.');
   const runs = [];
   for (let i = 0; i < LOG.records; i += 1) {
     const at = log + LOG.firstRecord + i * LOG.recordSize;
     if (at + LOG.recordSize > menu.length) break;
-    const record = menu.subarray(at, at + LOG.recordSize);
+    const record = menu.slice(at, at + LOG.recordSize);
     // Slots that were never used have run number 0.
-    if (record.readUInt32LE(RECORD.number) !== 0) runs.push(readRun(record));
+    if (record.u32(RECORD.number) !== 0) runs.push(readRun(record));
   }
   return runs.sort((a, b) => a.number - b.number);
 }
 
 function readRun(record) {
-  const deepOfNight = record[RECORD.mode] === MODE_DEEP_OF_NIGHT;
+  const deepOfNight = record.u8(RECORD.mode) === MODE_DEEP_OF_NIGHT;
   const players = Array.from({ length: PLAYER.count }, (_, i) => {
     const at = RECORD.players + i * PLAYER.size;
-    return readPlayer(record.subarray(at, at + PLAYER.size));
+    return readPlayer(record.slice(at, at + PLAYER.size));
   });
   return {
-    number: record.readUInt32LE(RECORD.number),
+    number: record.u32(RECORD.number),
     startedAt: readLocalTime(record, RECORD.startedAt),
-    durationMs: record.readUInt32LE(RECORD.durationMs),
-    pinned: record.readUInt32LE(RECORD.pinned) === 1,
-    won: record[RECORD.won] === 1,
-    endedIn: ENDINGS[record[RECORD.endedIn]] ?? null,
-    nightlordId: record[RECORD.nightlord],
-    everdark: record[RECORD.everdark] === 1,
+    durationMs: record.u32(RECORD.durationMs),
+    pinned: record.u32(RECORD.pinned) === 1,
+    won: record.u8(RECORD.won) === 1,
+    endedIn: ENDINGS[record.u8(RECORD.endedIn)] ?? null,
+    nightlordId: record.u8(RECORD.nightlord),
+    everdark: record.u8(RECORD.everdark) === 1,
     party: {
-      enemies: record.readUInt32LE(RECORD.partyTotals),
-      greatEnemies: record.readUInt32LE(RECORD.partyTotals + 4),
-      treasure: record.readUInt32LE(RECORD.partyTotals + 8),
-      graces: record.readUInt32LE(RECORD.partyTotals + 12),
-      rescues: record.readUInt32LE(RECORD.partyTotals + 16),
+      enemies: record.u32(RECORD.partyTotals),
+      greatEnemies: record.u32(RECORD.partyTotals + 4),
+      treasure: record.u32(RECORD.partyTotals + 8),
+      graces: record.u32(RECORD.partyTotals + 12),
+      rescues: record.u32(RECORD.partyTotals + 16),
     },
     deepOfNight: deepOfNight
       ? {
-          matchDepth: record[RECORD.matchDepth],
-          depthBefore: record[RECORD.depthBefore],
-          ratingBefore: record.readUInt16LE(RECORD.ratingBefore),
-          depthAfter: record[RECORD.depthAfter],
-          ratingAfter: record.readUInt16LE(RECORD.ratingAfter),
+          matchDepth: record.u8(RECORD.matchDepth),
+          depthBefore: record.u8(RECORD.depthBefore),
+          ratingBefore: record.u16(RECORD.ratingBefore),
+          depthAfter: record.u8(RECORD.depthAfter),
+          ratingAfter: record.u16(RECORD.ratingAfter),
         }
       : null,
     // The save's owner always comes first. Empty seats have no name.
@@ -198,17 +196,17 @@ function readRun(record) {
 
 function readPlayer(block) {
   const readSlots = (first, count, size) =>
-    Array.from({ length: count }, (_, i) => block.readUInt32LE(first + i * size)).filter(
+    Array.from({ length: count }, (_, i) => block.u32(first + i * size)).filter(
       (id) => id !== EMPTY_SLOT && id !== 0,
     );
   return {
     // How the event log refers to this player: 1-3, in the order the party was made.
-    seat: block.readUInt32LE(PLAYER.seat),
-    name: readName(block, PLAYER.name),
-    heroId: block.readUInt16LE(PLAYER.hero),
-    level: block.readUInt32LE(PLAYER.level),
-    flaskCharges: block.readUInt32LE(PLAYER.flaskCharges),
-    runes: block.readUInt32LE(PLAYER.runes),
+    seat: block.u32(PLAYER.seat),
+    name: block.text(PLAYER.name, NAME_BYTES),
+    heroId: block.u16(PLAYER.hero),
+    level: block.u32(PLAYER.level),
+    flaskCharges: block.u32(PLAYER.flaskCharges),
+    runes: block.u32(PLAYER.runes),
     weaponIds: readSlots(PLAYER.weapons, WEAPON.count, WEAPON.size),
     talismanIds: readSlots(PLAYER.talismans, TALISMANS, 4).map((id) => id & ITEM_ID_MASK),
   };
@@ -219,7 +217,7 @@ function readPlayer(block) {
  * no time zone. We keep it that way: "2026-04-15T00:16:38", deliberately no Z.
  */
 function readLocalTime(buffer, at) {
-  const ms = (buffer.readBigUInt64LE(at) - FILETIME_UNIX_EPOCH) / 10_000n;
+  const ms = (buffer.u64(at) - FILETIME_UNIX_EPOCH) / 10_000n;
   const date = new Date(Number(ms));
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 19);
 }

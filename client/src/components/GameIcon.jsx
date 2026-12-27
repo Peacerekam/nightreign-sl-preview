@@ -1,5 +1,8 @@
 import { useState } from 'react';
 
+/** Relative to the page, so the site works from any folder, such as username.github.io/nightreign-hub/. */
+export const gamePicture = (path) => `${import.meta.env.BASE_URL}game/${path}.webp`;
+
 /**
  * A picture taken from the game by `npm run extract-assets`. It always sits next
  * to the name it stands for, so it is decorative, and it simply goes away when
@@ -11,7 +14,7 @@ export default function GameIcon({ path, size = 32, className = '' }) {
   return (
     <img
       className={`game-icon ${className}`}
-      src={`/game/${path}.webp`}
+      src={gamePicture(path)}
       width={size}
       height={size}
       alt=""

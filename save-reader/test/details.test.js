@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SaveFormatError } from '../src/save/container.js';
-import { unpackCoordinate } from '../src/save/details.js';
-import { parseSave } from '../src/save/profile.js';
+import { SaveFormatError } from '../src/container.js';
+import { unpackCoordinate } from '../src/details.js';
+import { parseSave } from '../src/profile.js';
 import { fakeRun, fakeSave } from './fakeSave.js';
 
-const detailsOf = (details) => parseSave(fakeSave({ runs: [fakeRun({ number: 7, details })] })).runs[0].details;
+async function detailsOf(details) {
+  const { runs } = await parseSave(fakeSave({ runs: [fakeRun({ number: 7, details })] }));
+  return runs[0].details;
+}
 
 test('unpacks 12-bit float coordinates', () => {
   // Exponent and mantissa -> metres: 2^(e+3) * (1 + m/256) - 8, plus half a step.
@@ -14,8 +17,8 @@ test('unpacks 12-bit float coordinates', () => {
   assert.equal(unpackCoordinate(0x719), 1118);
 });
 
-test('reads the map, the circles, routes and events of a run', () => {
-  const details = detailsOf({
+test('reads the map, the circles, routes and events of a run', async () => {
+  const details = await detailsOf({
     mapId: 4,
     circles: [
       [0, 0, 700, 768, 768, 0, 271_604],
@@ -47,8 +50,8 @@ test('reads the map, the circles, routes and events of a run', () => {
   assert.deepEqual(details.events[1], { at: 119_044, type: 5005, subject: 'player', subjectId: 3, x: 520, y: 840 });
 });
 
-test('shows each marker once, as it looked at the end of the run', () => {
-  const { markers } = detailsOf({
+test('shows each marker once, as it looked at the end of the run', async () => {
+  const { markers } = await detailsOf({
     markers: [
       [101, 0x550, 0x719, 3],
       [602, 0x551, 0x708, 5, 31],
@@ -61,11 +64,11 @@ test('shows each marker once, as it looked at the end of the run', () => {
   ]);
 });
 
-test('a run without a detail file still loads', () => {
-  assert.equal(detailsOf(undefined), null);
+test('a run without a detail file still loads', async () => {
+  assert.equal(await detailsOf(undefined), null);
 });
 
-test('refuses detail files that are damaged or inflate to something huge', () => {
-  assert.throws(() => detailsOf({ raw: Buffer.alloc(8 * 1024 * 1024) }), SaveFormatError);
-  assert.throws(() => detailsOf({ raw: Buffer.alloc(12) }), SaveFormatError);
+test('refuses detail files that are damaged or inflate to something huge', async () => {
+  await assert.rejects(detailsOf({ raw: Buffer.alloc(8 * 1024 * 1024) }), SaveFormatError);
+  await assert.rejects(detailsOf({ raw: Buffer.alloc(12) }), SaveFormatError);
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { parseSave } from '../src/save/profile.js';
+import { parseSave } from '../src/profile.js';
 
 /*
  * Run against your own save after a game patch:
@@ -12,7 +12,7 @@ const path = process.env.NIGHTREIGN_SAVE;
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
 
 test('a real save is internally consistent', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
-  const { lifetime, deepOfNight, runs } = parseSave(await readFile(path));
+  const { lifetime, deepOfNight, runs } = await parseSave(await readFile(path));
 
   assert.equal(sum(lifetime.heroes, 'runs'), lifetime.runs, 'runs per hero add up to all runs');
   assert.equal(sum(lifetime.heroes, 'wins'), lifetime.wins, 'wins per hero add up to all wins');
@@ -41,7 +41,7 @@ test('a real save is internally consistent', { skip: path ? false : 'NIGHTREIGN_
 });
 
 test('the Night closes in on where the player stood', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
-  const { runs } = parseSave(await readFile(path));
+  const { runs } = await parseSave(await readFile(path));
   let [inside, checked] = [0, 0];
   for (const { details } of runs) {
     const route = details.routes[0].flat();
