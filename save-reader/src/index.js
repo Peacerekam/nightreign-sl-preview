@@ -11,7 +11,9 @@ import { buildProfile } from './stats.js';
 
 export { SaveFormatError } from './container.js';
 export { belongTogether, countNewRuns, mergeHistories, packHistory, readHistory } from './history.js';
+export { MAP_NAMES } from './gameData.js';
 export { MIN_RUNS_FOR_MATCHUP } from './stats.js';
+export { deathsIn } from './timeline.js';
 
 /** Turns a history into the profile the website shows. */
 export const describeHistory = async (history) => buildProfile(await parseHistory(history));

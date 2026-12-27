@@ -55,16 +55,21 @@ const PHASES = ['day1', 'night1', 'day2', 'night2', 'final'];
  */
 const SAME_DEATH_MS = 10_000;
 
-/** Every death of the save's owner once, with the final defeat of a run being one too. */
+/**
+ * Every death of the save's owner once, with the final defeat of a run being
+ * one too. `isFinal` marks those, since nothing could follow them.
+ */
 export function deathsIn(timeline) {
-  const deaths = timeline.filter(({ kind }) => kind === 'died' || kind === 'defeated');
-  return deaths.filter((death, i) => {
-    const [before, after] = [deaths[i - 1], deaths[i + 1]];
-    if (death.kind === 'defeated') {
-      return !(before?.enemy && death.at - before.at < SAME_DEATH_MS);
+  const entries = timeline.filter(({ kind }) => kind === 'died' || kind === 'defeated');
+  return entries.flatMap((entry, i) => {
+    const [before, after] = [entries[i - 1], entries[i + 1]];
+    if (entry.kind === 'defeated') {
+      const isRepeat = before?.enemy && entry.at - before.at < SAME_DEATH_MS;
+      return isRepeat ? [] : [{ ...entry, isFinal: true }];
     }
+    const isFinal = after?.kind === 'defeated' && after.at - entry.at < SAME_DEATH_MS;
     // Of the two entries, keep the one that names an enemy.
-    return death.enemy || !(after?.kind === 'defeated' && after.at - death.at < SAME_DEATH_MS);
+    return isFinal && !entry.enemy ? [] : [{ ...entry, isFinal }];
   });
 }
 

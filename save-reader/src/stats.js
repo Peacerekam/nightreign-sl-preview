@@ -9,10 +9,16 @@ import {
   talisman,
   weapon,
 } from './gameData.js';
+import { describeNemesis } from './nemesis.js';
+import { describeStraying } from './routes.js';
 import { CONCEALED_MAP, CONCEALED_NIGHTLORD, deathsIn, describeTimeline } from './timeline.js';
 
 /** Fewest runs before a win rate is worth calling someone's best or worst matchup. */
 export const MIN_RUNS_FOR_MATCHUP = 4;
+
+/** Less than this, and one unlucky evening decides how dangerous it looks to stray. */
+const MIN_HOURS_AWAY = 0.5;
+const MIN_DEATHS = 5;
 
 /** Turns parsed save data into the profile the website shows. */
 export function buildProfile(save) {
@@ -35,6 +41,8 @@ const countWhere = (items, test) => items.filter(test).length;
 
 function describeRun({ nightlordId, players, details, ...run }) {
   const timeline = details ? describeTimeline(details.events, players) : [];
+  const deaths = deathsIn(timeline);
+  const routes = details?.routes.slice(0, players.length);
   const count = (kind, player) =>
     countWhere(timeline, (event) => event.kind === kind && (player === undefined || event.player === player));
   return {
@@ -42,10 +50,11 @@ function describeRun({ nightlordId, players, details, ...run }) {
     deepOfNight: run.deepOfNight && { ...run.deepOfNight, gains: explainGain(run, details) },
     nightlord: { id: nightlordId, ...nightlord(nightlordId) },
     // The game only logs deaths of the save's owner, and rescues the owner took part in.
-    deaths: details ? deathsIn(timeline).length : null,
+    deaths: details ? deaths.length : null,
     rescues: details ? { given: count('rescued'), received: count('rescuedBy') } : null,
     // Who ended the run. The log leaves it out now and then.
     defeatedBy: timeline.find((event) => event.kind === 'defeated')?.enemy ?? null,
+    straying: details && describeStraying({ routes, timeline }, deaths, run.durationMs),
     finalDayMs: finalDayDuration(run, timeline),
     map: details ? { id: details.mapId, name: mapName(details.mapId) } : null,
     players: players.map(({ seat, heroId, weapons, talismanIds, ...player }, i) => ({
@@ -59,7 +68,7 @@ function describeRun({ nightlordId, players, details, ...run }) {
       timeline,
       circles: details.circles,
       markers: details.markers,
-      routes: details.routes.slice(0, players.length),
+      routes,
     },
   };
 }
@@ -151,6 +160,8 @@ function describeRecorded(runs) {
     everdark: describeEverdark(runs),
     lossesBy: countBy(runs.filter((run) => !run.won && run.endedIn), (run) => [run.endedIn]),
     survival: describeSurvival(runs),
+    straying: describeStrayingInAll(runs),
+    nemesis: describeNemesis(runs),
     perRun: describePartyAverages(runs),
     nightBosses: describeNightBosses(runs),
     maps: tallyBy(runs.filter((run) => run.map), (run) => [run.map.name]),
@@ -229,7 +240,22 @@ function describeSurvival(runs) {
     deathless: countWhere(detailed, (run) => run.won && run.deaths === 0),
     rescuesGiven: sum(detailed.map((run) => run.rescues.given)),
     rescuesReceived: sum(detailed.map((run) => run.rescues.received)),
-    killers: countBy(deaths, (event) => [event.enemy ?? event.cause ?? 'Unknown']),
+    killers: countBy(deaths, ({ enemy, cause }) => [enemy ? fightName(enemy) : (cause ?? 'Unknown')]),
+  };
+}
+
+/** Time and deaths near an ally and away from both. Null until there is enough of each to compare. */
+function describeStrayingInAll(runs) {
+  const measured = runs.flatMap((run) => run.straying ?? []);
+  const total = (key) => sum(measured.map((run) => run[key]));
+  const state = (hours, deaths) => ({ hours, deaths, deathsPerHour: hours === 0 ? null : deaths / hours });
+  const near = state(total('nearSeconds') / 3600, total('nearDeaths'));
+  const away = state(total('awaySeconds') / 3600, total('awayDeaths'));
+  return {
+    runs: measured.length,
+    near,
+    away,
+    isEnough: away.hours >= MIN_HOURS_AWAY && near.deaths >= MIN_DEATHS && away.deaths >= MIN_DEATHS,
   };
 }
 

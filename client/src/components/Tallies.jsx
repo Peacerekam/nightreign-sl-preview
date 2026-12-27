@@ -71,16 +71,22 @@ export function Weapons({ weapons, types }) {
   );
 }
 
-export function Killers({ survival }) {
+/** `rivals` says how often the party felled each of them in turn. */
+export function Killers({ survival, rivals }) {
+  const felled = new Map(rivals.map((rival) => [rival.name, rival.felled]));
   return (
     <Tally
       title="What kills you"
       note={
         survival.deaths > 0 &&
-        `${plural(survival.deaths, 'death')}, ${number(survival.finalDefeats)} of them the defeat that ended a run. Times an ally got you up do not count.`
+        `${plural(survival.deaths, 'death')}, ${number(survival.finalDefeats)} of them the defeat that ended a run. Times an ally got you up do not count. “Felled” is how often your party beat that enemy.`
       }
       empty={survival.runs > 0 ? 'You have not died yet.' : NO_LOG}
-      rows={survival.killers.map(({ name, runs }) => ({ name, value: number(runs) }))}
+      rows={survival.killers.map(({ name, runs }) => ({
+        name,
+        value: number(runs),
+        extra: felled.has(name) && `felled ${number(felled.get(name))}`,
+      }))}
     />
   );
 }

@@ -16,6 +16,7 @@ export default function RouteMap({ run, now, selected, onSelect }) {
   const markerSize = MARKER_SIZE * Math.sqrt(boost);
   const { map, details } = run;
   const { circles, markers, routes, timeline } = details;
+  const away = run.straying?.spans ?? [];
   const placed = timeline.filter((event) => event.x !== null && hasMark(event.kind) && event.at / 1000 <= now);
   // The circle that is closing or closed at this moment; the newest one wins.
   const circle = circles.findLast(({ from }) => from / 1000 <= now);
@@ -44,6 +45,7 @@ export default function RouteMap({ run, now, selected, onSelect }) {
       {circle && <circle className="night-circle" cx={circle.x} cy={circle.y} r={circle.radius} />}
       {/* The save's owner is drawn last, on top. */}
       {routes.map((route, player) => <Route key={player} route={route} player={player} now={now} />).reverse()}
+      <Away route={routes[0]} spans={away} now={now} />
       {placed.map((event) => (
         <g
           key={`${event.at}-${event.text}`}
@@ -79,6 +81,17 @@ function Route({ route, player, now }) {
       <circle cx={x} cy={y} r="12" />
     </g>
   );
+}
+
+/** Dashes over the parts of the owner's route that were far from both allies. */
+function Away({ route, spans, now }) {
+  const points = useMemo(() => route.map(toPoints), [route]);
+  const lines = spans.flatMap(([from, to]) =>
+    points.map((stretch) => stretch.filter(({ at }) => at >= from && at <= Math.min(to, now))).filter(({ length }) => length > 1),
+  );
+  return lines.map((line, i) => (
+    <polyline key={i} className="route-away" points={line.map(({ x, y }) => `${x},${y}`).join(' ')} />
+  ));
 }
 
 /** Where someone was at a moment, or last seen before it: { x, y } or null. */

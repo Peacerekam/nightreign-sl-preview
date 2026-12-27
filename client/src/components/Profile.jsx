@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 import { date, duration, number, percent, plural } from '../format.js';
 import DeepOfNight from './DeepOfNight.jsx';
+import Dangers from './Dangers.jsx';
 import Everdark from './Everdark.jsx';
+import Footprints from './Footprints.jsx';
 import { HeroPortrait, NightlordIcon } from './GameIcon.jsx';
 import History, { NO_FILTERS } from './History.jsx';
 import Nightfarers from './Nightfarers.jsx';
@@ -10,10 +12,7 @@ import SectionNav from './SectionNav.jsx';
 import {
   Companions,
   Depths,
-  Endings,
-  Killers,
   Maps,
-  NightBosses,
   PartyAverages,
   TimesOfDay,
   Weapons,
@@ -27,6 +26,7 @@ export default function Profile({ profile, news }) {
   const forgetWanted = useCallback(() => setWanted(null), []);
   const main = lifetime.heroes[0];
   const hasRuns = recorded.runs > 0;
+  const hasMaps = runs.some((run) => run.map);
 
   const openRun = (run) => {
     setFilters(NO_FILTERS);
@@ -43,6 +43,8 @@ export default function Profile({ profile, news }) {
     deepOfNight && ['deep-of-night', 'Deep of Night'],
     ['nightlords', 'Nightlords'],
     hasRuns && ['expeditions', 'Expeditions'],
+    hasMaps && ['footprints', 'Footprints'],
+    hasRuns && ['dangers', 'Dangers'],
     ['nightfarers', 'Nightfarers'],
     hasRuns && ['habits', 'Habits'],
   ].filter(Boolean);
@@ -74,6 +76,8 @@ export default function Profile({ profile, news }) {
         <Headlines lifetime={lifetime} recorded={recorded} onOpenRun={openRun} onShowNightlord={showNightlord} />
         <Nightlords lifetime={lifetime.nightlords} recorded={recorded} onShow={showNightlord} />
         {hasRuns && <History runs={runs} filters={filters} onFilter={setFilters} wanted={wanted} onFound={forgetWanted} />}
+        {hasMaps && <Footprints runs={runs} onOpenRun={openRun} />}
+        {hasRuns && <Dangers recorded={recorded} onOpenRun={openRun} />}
         <Everdark everdark={recorded.everdark} />
         <Nightfarers heroes={lifetime.heroes} />
 
@@ -85,10 +89,7 @@ export default function Profile({ profile, news }) {
               <PartyAverages perRun={recorded.perRun} survival={recorded.survival} />
               <Weapons weapons={recorded.weapons} types={recorded.weaponTypes} />
               <Companions companions={recorded.companions} />
-              <Killers survival={recorded.survival} />
-              <NightBosses bosses={recorded.nightBosses} survival={recorded.survival} />
               <Maps maps={recorded.maps} />
-              <Endings recorded={recorded} />
               {recorded.depths.length > 0 && <Depths depths={recorded.depths} />}
               <TimesOfDay times={recorded.timesOfDay} />
             </div>

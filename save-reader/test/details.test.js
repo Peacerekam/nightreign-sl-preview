@@ -39,10 +39,10 @@ test('reads the map, the circles, routes and events of a run', async () => {
   });
   assert.equal(details.mapId, 4);
   assert.deepEqual(details.circles, [{ day: 1, stage: 1, radius: 368, x: 682, y: 521, from: 260_900, to: 440_982 }]);
-  // Repeated points are dropped, except the one that ends a stretch. 0,0 means "no position", not a place.
+  // Of repeated points only the last is kept: it says until when they stood there. 0,0 means "no position", not a place.
   assert.deepEqual(details.routes[0], [
-    [2, 329, 1118, 6, 330, 1050, 8, 330, 1050],
-    [13, 329, 1118, 17, 330, 1050],
+    [2, 329, 1118, 4, 329, 1118, 6, 330, 1050, 8, 330, 1050],
+    [13, 329, 1118, 15, 329, 1118, 17, 330, 1050],
   ]);
   assert.deepEqual(details.routes[1], [[5, 336, 1062]]);
   assert.deepEqual(details.routes[2], []);

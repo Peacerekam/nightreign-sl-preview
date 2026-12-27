@@ -81,9 +81,9 @@ export const nightlord = (id) =>
   NIGHTLORDS[id] ?? { expedition: `Expedition #${id}`, name: 'Unknown Nightlord' };
 
 /** The map's variants. Everything but Limveld itself is a Shifting Earth event. */
-const MAPS = ['Limveld', 'Mountaintop', 'The Crater', 'Rotted Woods', 'The Great Hollow', 'Noklateo, the Shrouded City'];
+export const MAP_NAMES = ['Limveld', 'Mountaintop', 'The Crater', 'Rotted Woods', 'The Great Hollow', 'Noklateo, the Shrouded City'];
 
-export const mapName = (id) => MAPS[id] ?? `Map #${id}`;
+export const mapName = (id) => MAP_NAMES[id] ?? `Map #${id}`;
 
 /** Nightlords that have no Everdark version. */
 export const WITHOUT_EVERDARK = new Set([7, 9]);

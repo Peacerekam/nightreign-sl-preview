@@ -15,7 +15,7 @@
     "dev": "npm run dev -w client",
     "build": "npm run build -w client",
     "preview": "npm run preview -w client",
-    "test": "npm test -w save-reader",
+    "test": "npm test -w save-reader -w client",
     "inspect": "npm run --silent inspect -w save-reader --",
     "extract-assets": "npm run --silent extract -w tools/game-assets --",
     "predeploy": "npm test && npm run build",

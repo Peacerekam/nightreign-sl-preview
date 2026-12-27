@@ -6,6 +6,7 @@ const SHAPES = {
   rescued: <path d="M0-8V8M-8 0H8" className="mark-rescue" />,
   rescuedBy: <path d="M0-8V8M-8 0H8" className="mark-rescue" />,
   upgrade: <path d="M0-8 8 6H-8Z" className="mark-gain" />,
+  scenery: <path d="M-7 5 0-8 7 5Z" className="mark-scenery" />,
   item: <path d="M0-8 8 0 0 8-8 0Z" className="mark-gain" />,
   circle: <circle r="7" className="mark-circle" />,
 };

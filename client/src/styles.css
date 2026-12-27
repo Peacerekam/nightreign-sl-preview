@@ -12,6 +12,8 @@
   --lost: #dc3c3d;
   --ally-1: #338ced;
   --ally-2: #e24d8b;
+  --steps: #fff3cf;
+  --night: #a9c4ff;
   --display: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --radius: 6px;
   --nav-height: 46px;
@@ -607,6 +609,123 @@ td.num {
   color: var(--ink);
 }
 
+.dangers > .columns {
+  margin-top: 1rem;
+}
+h4 {
+  margin: 1rem 0 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.nemesis-name {
+  margin: 0.5rem 0 0.25rem;
+  font-family: var(--display);
+  font-size: 1.9rem;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.straying {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+}
+.straying + .muted {
+  margin-top: 0.75rem;
+}
+.straying > div {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.straying dt {
+  color: var(--ink-2);
+}
+.straying dd {
+  margin: 0;
+}
+
+/* Footprints */
+.footprints {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 0.9rem;
+}
+.footprints-map {
+  position: relative;
+  width: 100%;
+  max-width: 85vh;
+  aspect-ratio: 1;
+  background: #000;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.footprints-map > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Darker than the maps of single expeditions, so that the steps stand out. */
+.footprints-map > svg:first-child {
+  opacity: 0.55;
+}
+.footprints-map > canvas {
+  pointer-events: none;
+}
+.map-choice {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.map-choice button {
+  display: grid;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.map-choice small {
+  color: var(--ink-2);
+}
+.map-choice button:hover:enabled,
+.map-choice button[aria-pressed='true'] {
+  background: var(--raised);
+}
+.map-choice button[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--gold);
+}
+.map-choice button:disabled {
+  color: var(--ink-2);
+  cursor: default;
+}
+.map-choice button:focus-visible {
+  outline-offset: -2px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  cursor: pointer;
+}
+.footprints .legend + .muted {
+  margin-top: 0.75rem;
+}
+.check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--gold);
+}
+
 /* History */
 .filters {
   display: flex;
@@ -811,7 +930,7 @@ td.num {
 }
 .night-circle {
   fill: rgb(64 96 200 / 0.12);
-  stroke: #a9c4ff;
+  stroke: var(--night);
   stroke-width: calc(4px * var(--boost));
 }
 .route polyline {
@@ -852,9 +971,29 @@ td.num {
 .mark-rescue {
   stroke: #58d86c;
 }
+.mark-scenery {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.route-away {
+  fill: none;
+  stroke: var(--page);
+  stroke-width: calc(3px * var(--boost));
+  stroke-dasharray: calc(5px * var(--boost)) calc(7px * var(--boost));
+  stroke-linejoin: round;
+}
+.legend-away {
+  fill: none;
+  stroke: var(--gold-ink);
+  stroke-width: 5;
+  stroke-dasharray: 4 3;
+}
 .mark-circle {
   fill: rgb(64 96 200 / 0.3);
-  stroke: #a9c4ff;
+  stroke: var(--night);
   stroke-width: 2;
 }
 .mark-gain {
@@ -1126,6 +1265,9 @@ td.num {
   .replay {
     grid-template-columns: minmax(0, 1fr);
   }
+  .footprints {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .replay-map {
     display: contents;
   }
@@ -1176,7 +1318,8 @@ td.num {
   .timeline button {
     min-height: 42px;
   }
-  .scrubber input {
-    height: 42px;
+  .scrubber input,
+  .check {
+    min-height: 42px;
   }
 }

@@ -227,7 +227,7 @@ function Replay({ run }) {
           {nowShowing('Choose a mark, or a line of the timeline, to see that moment.')}
         </div>
         {scrubber}
-        <Legend players={run.players} />
+        <Legend run={run} />
       </div>
       <Timeline timeline={timeline} reached={reached} selected={selected} onSelect={select} run={run} />
 
@@ -289,7 +289,7 @@ const PlayerNames = ({ players }) => (
   </ul>
 );
 
-function Legend({ players }) {
+function Legend({ run: { players, straying } }) {
   return (
     <ul className="legend">
       {players.map(({ name }, i) => (
@@ -303,6 +303,14 @@ function Legend({ players }) {
           {label}
         </li>
       ))}
+      {straying?.spans.length > 0 && (
+        <li>
+          <svg width="24" height="10" aria-hidden="true">
+            <path className="legend-away" d="M1 5H23" />
+          </svg>
+          You, far from both allies
+        </li>
+      )}
       <li>Other symbols are the game’s own map markers</li>
     </ul>
   );

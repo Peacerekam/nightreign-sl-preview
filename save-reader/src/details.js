@@ -122,10 +122,12 @@ function readRoute(offsets, file) {
       unpackCoordinate((position >>> 8) & 0xfff),
     ];
     if (current && point[1] === current.at(-2) && point[2] === current.at(-1)) {
-      pending = point; // Standing still. Only the last such point matters, to show for how long.
+      pending = point; // Standing still. Only the last such point matters: it says for how long.
       continue;
     }
     if (!current) stretches.push((current = []));
+    // They stood there until this moment, rather than drifting towards the new point all along.
+    if (pending) current.push(...pending);
     current.push(...point);
     pending = null;
   }
