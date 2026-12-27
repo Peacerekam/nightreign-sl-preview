@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SaveFormatError } from '../src/save/container.js';
+import { unpackCoordinate } from '../src/save/details.js';
+import { parseSave } from '../src/save/profile.js';
+import { fakeRun, fakeSave } from './fakeSave.js';
+
+const detailsOf = (details) => parseSave(fakeSave({ runs: [fakeRun({ number: 7, details })] })).runs[0].details;
+
+test('unpacks 12-bit float coordinates', () => {
+  // Exponent and mantissa -> metres: 2^(e+3) * (1 + m/256) - 8, plus half a step.
+  assert.equal(unpackCoordinate(0x000), 0);
+  assert.equal(unpackCoordinate(0x550), 329);
+  assert.equal(unpackCoordinate(0x719), 1118);
+});
+
+test('reads the map, the circles, routes and events of a run', () => {
+  const details = detailsOf({
+    mapId: 4,
+    circles: [
+      [0, 0, 700, 768, 768, 0, 271_604],
+      [0, 1, 367.7, 682.3, 521.2, 260_900, 440_982],
+    ],
+    routes: [
+      [[1_919, 0x550, 0x719], [3_839, 0x550, 0x719], [5_764, 0x551, 0x708], [7_668, 0x551, 0x708]],
+      [[4_804, 0x557, 0x70b]],
+    ],
+    events: [
+      [0, 9100],
+      [119_044, 5005, 5, 3, 519.7, 839.9],
+    ],
+  });
+  assert.equal(details.mapId, 4);
+  assert.deepEqual(details.circles, [{ day: 1, stage: 1, radius: 368, x: 682, y: 521, from: 260_900, to: 440_982 }]);
+  // The second point repeats the first and is dropped; the last is kept to mark when the route ends.
+  assert.deepEqual(details.routes[0], [2, 329, 1118, 6, 330, 1050, 8, 330, 1050]);
+  assert.equal(details.routes[1].length, 3);
+  assert.deepEqual(details.routes[2], []);
+  assert.deepEqual(details.events[0].x, null);
+  assert.deepEqual(details.events[1], { at: 119_044, type: 5005, subject: 'player', subjectId: 3, x: 520, y: 840 });
+});
+
+test('shows each marker once, as it looked at the end of the run', () => {
+  const { markers } = detailsOf({
+    markers: [
+      [101, 0x550, 0x719, 3],
+      [602, 0x551, 0x708, 5, 31],
+      [2101, 0x550, 0x719, 0],
+    ],
+  });
+  assert.deepEqual(markers, [
+    { icon: 3, x: 329, y: 1118 },
+    { icon: 31, x: 330, y: 1050 },
+  ]);
+});
+
+test('a run without a detail file still loads', () => {
+  assert.equal(detailsOf(undefined), null);
+});
+
+test('refuses detail files that are damaged or inflate to something huge', () => {
+  assert.throws(() => detailsOf({ raw: Buffer.alloc(8 * 1024 * 1024) }), SaveFormatError);
+  assert.throws(() => detailsOf({ raw: Buffer.alloc(12) }), SaveFormatError);
+});

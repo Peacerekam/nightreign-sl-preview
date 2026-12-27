@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SaveFormatError } from '../src/save/container.js';
 import { parseSave } from '../src/save/profile.js';
-import { fakeRun, fakeSave } from './fakeSave.js';
+import { fakePlayer, fakeRun, fakeSave } from './fakeSave.js';
 
 test('reads lifetime counters and Deep of Night standing', () => {
   const save = parseSave(
@@ -46,8 +46,8 @@ test('reads the expedition log oldest first, whatever order the slots are in', (
           pinned: true,
           deepOfNight: { matchDepth: 4, before: [5, 6000], after: [5, 6150] },
           players: [
-            { name: 'Tarnished', heroId: 9, level: 14, runes: 551_582, weaponIds: [5_000_000, 34_010_000] },
-            { name: 'Someone', heroId: 1, level: 14, runes: 634_787, weaponIds: [] },
+            fakePlayer({ heroId: 9, weaponIds: [5_000_000, 34_010_000], talismanIds: [1230] }),
+            fakePlayer({ seat: 1, name: 'Someone', weaponIds: [] }),
           ],
         }),
       ],
@@ -64,10 +64,12 @@ test('reads the expedition log oldest first, whatever order the slots are in', (
     nightlordId: 8,
     everdark: true,
     deepOfNight: { matchDepth: 4, depthBefore: 5, ratingBefore: 6000, depthAfter: 5, ratingAfter: 6150 },
+    party: { enemies: 120, greatEnemies: 12, treasure: 40, graces: 10, rescues: 5 },
     players: [
-      { name: 'Tarnished', heroId: 9, level: 14, runes: 551_582, weaponIds: [5_000_000, 34_010_000] },
-      { name: 'Someone', heroId: 1, level: 14, runes: 634_787, weaponIds: [] },
+      fakePlayer({ heroId: 9, weaponIds: [5_000_000, 34_010_000], talismanIds: [1230] }),
+      fakePlayer({ seat: 1, name: 'Someone', weaponIds: [] }),
     ],
+    details: null,
   });
   assert.equal(runs[1].endedIn, 'night1');
   assert.equal(runs[1].deepOfNight, null);

@@ -25,4 +25,33 @@ test('a real save is internally consistent', { skip: path ? false : 'NIGHTREIGN_
     else assert.ok(ratingAfter <= ratingBefore, `run ${run.number}: a loss never raises it`);
   }
   if (deep.length) assert.equal(deep.at(-1).deepOfNight.ratingAfter, deepOfNight.rating);
+
+  assert.ok(runs.every((run) => run.details), 'every logged run has a detail file');
+  for (const { number, won, party, players, details } of runs) {
+    const label = `run ${number}`;
+    const count = (...types) => details.events.filter((event) => types.includes(event.type)).length;
+    assert.ok(count(5001, 5005) <= party.rescues, `${label}: the party made every rescue the owner saw`);
+    assert.equal(count(9500, 9501) > 0, !won && count(9500, 9501) > 0, `${label}: nobody wins after "Defeated by"`);
+    for (const { seat } of players.slice(1)) assert.ok([1, 2, 3].includes(seat), `${label}: seats are 1-3`);
+    for (const event of details.events) {
+      if (event.x === null) continue;
+      assert.ok(event.x > 0 && event.x < 1536 && event.y > 0 && event.y < 1536, `${label}: events are on the map`);
+    }
+  }
+});
+
+test('the Night closes in on where the player stood', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
+  const { runs } = parseSave(await readFile(path));
+  let [inside, checked] = [0, 0];
+  for (const { details } of runs) {
+    const [route] = details.routes;
+    for (const { stage, radius, x, y, to } of details.circles) {
+      const i = route.findIndex((value, at) => at % 3 === 0 && value * 1000 > to);
+      if (stage !== 2 || i < 3) continue;
+      checked += 1;
+      if (Math.hypot(route[i - 2] - x, route[i - 1] - y) <= radius + 10) inside += 1;
+    }
+  }
+  // Someone lying dead or fighting at the edge is fine; a wrong coordinate formula puts nearly all outside.
+  assert.ok(inside / checked > 0.8, `${inside} of ${checked} inside the last circle`);
 });

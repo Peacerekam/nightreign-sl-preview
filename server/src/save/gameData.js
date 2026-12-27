@@ -1,3 +1,5 @@
+import names from './gameNames.json' with { type: 'json' };
+
 /** Nightfarers by the ID stored in the save. */
 export const HEROES = {
   1: 'Wylder',
@@ -78,7 +80,31 @@ export const heroName = (id) => HEROES[id] ?? `Nightfarer #${id}`;
 export const nightlord = (id) =>
   NIGHTLORDS[id] ?? { expedition: `Expedition #${id}`, name: 'Unknown Nightlord' };
 
-/** Null for empty slots, unarmed and anything we cannot name. */
-export const weaponClass = (weaponId) => WEAPON_CLASSES[Math.floor(weaponId / 1_000_000)] ?? null;
+/** The map's variants. Everything but Limveld itself is a Shifting Earth event. */
+const MAPS = ['Limveld', 'Mountaintop', 'The Crater', 'Rotted Woods', 'The Great Hollow', 'Noklateo, the Shrouded City'];
+
+export const mapName = (id) => MAPS[id] ?? `Map #${id}`;
+
+/** Nightlords that have no Everdark version. */
+export const WITHOUT_EVERDARK = new Set([7, 9]);
+
+/** Weapon IDs end in the upgrade level, which has no name of its own: 41750002 is Ironeye's Bow +2. */
+export function weapon(id) {
+  const [name, icon] = names.weapons[id] ?? names.weapons[id - (id % 100)] ?? [`Weapon #${id}`, null];
+  return { name, icon, type: weaponClass(id) };
+}
+
+export function talisman(id) {
+  const [name, icon] = names.talismans[id] ?? [`Talisman #${id}`, null];
+  return { name, icon };
+}
+
+export const enemyName = (id) => names.enemies[id] ?? null;
+
+/** The line the game's own result timeline shows for an event, or null if it shows none. */
+export const eventLine = (type) => names.events[type] ?? null;
+
+/** Null for unarmed and anything we cannot name. */
+const weaponClass = (weaponId) => WEAPON_CLASSES[Math.floor(weaponId / 1_000_000)] ?? null;
 
 export const depthForRating = (rating) => DEPTH_FLOORS.findLast(({ floor }) => rating >= floor).depth;

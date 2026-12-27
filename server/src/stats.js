@@ -1,4 +1,14 @@
-import { NIGHTLORDS, depthForRating, heroName, nightlord, weaponClass } from './save/gameData.js';
+import {
+  NIGHTLORDS,
+  WITHOUT_EVERDARK,
+  depthForRating,
+  heroName,
+  mapName,
+  nightlord,
+  talisman,
+  weapon,
+} from './save/gameData.js';
+import { describeTimeline } from './timeline.js';
 
 /** Fewest runs before a win rate is worth calling someone's best or worst matchup. */
 export const MIN_RUNS_FOR_MATCHUP = 4;
@@ -16,26 +26,56 @@ export function buildProfile(save) {
 }
 
 const rate = (wins, runs) => (runs === 0 ? null : wins / runs);
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+const average = (values) => (values.length === 0 ? null : sum(values) / values.length);
+const countWhere = (items, test) => items.filter(test).length;
 
-function describeRun(run) {
-  const { nightlordId, players, ...rest } = run;
+// --- One run ---------------------------------------------------------------
+
+function describeRun({ nightlordId, players, details, ...run }) {
+  const timeline = details ? describeTimeline(details.events, players) : [];
+  const count = (kind, player) =>
+    countWhere(timeline, (event) => event.kind === kind && (player === undefined || event.player === player));
   return {
-    ...rest,
+    ...run,
     nightlord: { id: nightlordId, ...nightlord(nightlordId) },
-    players: players.map(({ heroId, weaponIds, ...player }) => ({
+    // The game only logs deaths of the save's owner, and rescues the owner took part in.
+    deaths: details ? count('died') : null,
+    rescues: details ? { given: count('rescued'), received: count('rescuedBy') } : null,
+    finalDayMs: finalDayDuration(run, timeline),
+    map: details ? { id: details.mapId, name: mapName(details.mapId) } : null,
+    players: players.map(({ seat, heroId, weaponIds, talismanIds, ...player }, i) => ({
       ...player,
-      hero: heroName(heroId),
-      weaponClasses: weaponIds.map(weaponClass).filter(Boolean),
+      hero: { id: heroId, name: heroName(heroId) },
+      weapons: weaponIds.map(weapon),
+      talismans: talismanIds.map(talisman),
+      ...(i > 0 && details && { rescuedYou: count('rescuedBy', i), rescuedByYou: count('rescued', i) }),
     })),
+    details: details && {
+      timeline,
+      circles: details.circles,
+      markers: details.markers,
+      routes: details.routes.slice(0, players.length),
+    },
   };
 }
+
+/** From the start of the final day to the Nightlord's fall, so preparing for the fight counts too. */
+function finalDayDuration(run, timeline) {
+  if (!run.won) return null;
+  const start = timeline.find((event) => event.phase === 'final');
+  const end = timeline.findLast((event) => event.nightBoss);
+  return start && end && end.at > start.at ? end.at - start.at : null;
+}
+
+// --- Lifetime --------------------------------------------------------------
 
 function describeLifetime({ heroes, nightlords, ...totals }) {
   return {
     ...totals,
     winRate: rate(totals.wins, totals.runs),
     heroes: heroes
-      .map(({ id, runs, wins }) => ({ hero: heroName(id), runs, wins, winRate: rate(wins, runs) }))
+      .map(({ id, runs, wins }) => ({ id, name: heroName(id), runs, wins, winRate: rate(wins, runs) }))
       .sort((a, b) => b.runs - a.runs),
     nightlords: nightlords.map(({ id, ...wins }) => ({ id, ...nightlord(id), ...wins })),
   };
@@ -54,65 +94,193 @@ function describeDeepOfNight({ rating, peakRating, peakDepth }, runs) {
       number: run.number,
       startedAt: run.startedAt,
       won: run.won,
-      nightlord: run.nightlord.expedition,
+      nightlord: run.nightlord,
+      everdark: run.everdark,
       ratingBefore: run.deepOfNight.ratingBefore,
       ratingAfter: run.deepOfNight.ratingAfter,
     })),
   };
 }
 
-/** Numbers that only exist for the runs still in the log, unlike the lifetime counters. */
+// --- The runs still in the log ---------------------------------------------
+
+/** Numbers that only exist for logged runs, unlike the lifetime counters. */
 function describeRecorded(runs) {
-  const matchups = Object.entries(NIGHTLORDS).map(([key, info]) => {
-    const id = Number(key);
-    const faced = runs.filter((run) => run.nightlord.id === id);
-    return { id, ...info, ...tally(faced), everdark: tally(faced.filter((run) => run.everdark)) };
-  });
-  const proven = matchups
+  const nightlords = Object.keys(NIGHTLORDS).map((id) => describeMatchup(Number(id), runs));
+  const proven = nightlords
     .filter(({ runs: faced }) => faced >= MIN_RUNS_FOR_MATCHUP)
     .sort((a, b) => a.winRate - b.winRate || b.runs - a.runs);
   const wins = runs.filter((run) => run.won);
-  const fastest = wins.reduce((best, run) => (!best || run.durationMs < best.durationMs ? run : best), null);
 
   return {
     ...tally(runs),
     from: runs[0]?.startedAt ?? null,
     to: runs.at(-1)?.startedAt ?? null,
-    nightlords: matchups,
+    olderPinned: countOldPinned(runs),
+    nightlords,
     toughest: proven[0] ?? null,
     easiest: proven.length > 1 ? proven.at(-1) : null,
-    lossesBy: countBy(runs.filter((run) => !run.won && run.endedIn), (run) => [run.endedIn]),
-    averageDurationMs: runs.length ? runs.reduce((sum, run) => sum + run.durationMs, 0) / runs.length : null,
-    fastestWin: fastest && {
-      number: fastest.number,
-      durationMs: fastest.durationMs,
-      nightlord: fastest.nightlord.expedition,
+    longestLosingStreak: longestStreak(runs, false),
+    times: {
+      average: average(runs.map((run) => run.durationMs)),
+      averageWin: average(wins.map((run) => run.durationMs)),
+      fastestWin: pickRun(wins, (a, b) => a.durationMs - b.durationMs),
+      longestWin: pickRun(wins, (a, b) => b.durationMs - a.durationMs),
     },
+    everdark: describeEverdark(runs),
+    lossesBy: countBy(runs.filter((run) => !run.won && run.endedIn), (run) => [run.endedIn]),
+    survival: describeSurvival(runs),
+    perRun: describePartyAverages(runs),
+    nightBosses: describeNightBosses(runs),
+    maps: tallyBy(runs.filter((run) => run.map), (run) => [run.map.name]),
+    depths: tallyBy(runs.filter((run) => run.deepOfNight), (run) => [`Depth ${run.deepOfNight.matchDepth}`]).sort(
+      (a, b) => a.name.localeCompare(b.name),
+    ),
+    timesOfDay: describeTimesOfDay(runs),
     companions: tallyBy(runs, (run) => run.players.slice(1).map((player) => player.name)),
-    // How many runs ended with at least one weapon of the class in hand.
-    weaponClasses: countBy(runs, (run) => new Set(run.players[0]?.weaponClasses)),
+    ...describeWeapons(runs),
   };
 }
 
+function describeMatchup(id, runs) {
+  const faced = runs.filter((run) => run.nightlord.id === id);
+  const wins = faced.filter((run) => run.won);
+  return {
+    id,
+    ...NIGHTLORDS[id],
+    ...tally(faced),
+    hasEverdark: !WITHOUT_EVERDARK.has(id),
+    everdark: tally(faced.filter((run) => run.everdark)),
+    averageWinMs: average(wins.map((run) => run.durationMs)),
+    fastestWinMs: wins.length ? Math.min(...wins.map((run) => run.durationMs)) : null,
+    averageFinalDayMs: average(wins.map((run) => run.finalDayMs).filter((ms) => ms !== null)),
+  };
+}
+
+/** Night Aspect and Dreglord cannot be Everdark, so they would only blur how often it happens. */
+function describeEverdark(runs) {
+  const possible = runs.filter((run) => !WITHOUT_EVERDARK.has(run.nightlord.id));
+  const inMode = (group) => ({
+    possible: group.length,
+    everdark: tally(group.filter((run) => run.everdark)),
+    standard: tally(group.filter((run) => !run.everdark)),
+  });
+  return {
+    ...inMode(possible),
+    deepOfNight: inMode(possible.filter((run) => run.deepOfNight)),
+    normal: inMode(possible.filter((run) => !run.deepOfNight)),
+  };
+}
+
+/** Only consecutive run numbers count: old pinned runs have gaps between them. */
+function longestStreak(runs, won) {
+  let [best, current] = [[], []];
+  for (const run of runs) {
+    const follows = current.length === 0 || run.number === current.at(-1).number + 1;
+    if (run.won !== won) current = [];
+    else current = follows ? [...current, run] : [run];
+    if (current.length > best.length) best = current;
+  }
+  return { length: best.length, from: best[0]?.startedAt ?? null, to: best.at(-1)?.startedAt ?? null };
+}
+
+/** Pinned runs outlive the ring buffer, so a few can be far older than the rest. */
+function countOldPinned(runs) {
+  const firstRecent = runs.findLastIndex((run, i) => i > 0 && run.number !== runs[i - 1].number + 1);
+  return Math.max(0, firstRecent);
+}
+
+function pickRun(runs, compare) {
+  const [run] = runs.toSorted(compare);
+  return run ? { number: run.number, durationMs: run.durationMs, nightlord: run.nightlord, everdark: run.everdark } : null;
+}
+
+function describeSurvival(runs) {
+  const detailed = runs.filter((run) => run.details);
+  const events = detailed.flatMap((run) => run.details.timeline);
+  const killers = events.filter((event) => event.kind === 'died' && event.enemy);
+  return {
+    runs: detailed.length,
+    deaths: sum(detailed.map((run) => run.deaths)),
+    deathless: countWhere(detailed, (run) => run.deaths === 0),
+    rescuesGiven: sum(detailed.map((run) => run.rescues.given)),
+    rescuesReceived: sum(detailed.map((run) => run.rescues.received)),
+    killers: countBy(killers, (event) => [event.enemy]),
+  };
+}
+
+function describePartyAverages(runs) {
+  const keys = ['enemies', 'greatEnemies', 'treasure', 'graces', 'rescues'];
+  return Object.fromEntries(keys.map((key) => [key, average(runs.map((run) => run.party[key]))]));
+}
+
+/** The bosses that closed day 1 and day 2, and how often each ended the run. */
+function describeNightBosses(runs) {
+  const fights = runs.flatMap((run) =>
+    (run.details?.timeline ?? [])
+      .filter((event) => event.enemy && ['night1', 'night2'].includes(event.phase))
+      .filter((event) => event.nightBoss || event.kind === 'defeated')
+      .map((event) => ({ name: event.enemy, night: event.phase === 'night1' ? 1 : 2, won: Boolean(event.nightBoss) })),
+  );
+  return groupBy(fights, ({ name, night }) => [`${night}:${name}`])
+    .map(([, group]) => ({ name: group[0].name, night: group[0].night, ...tally(group) }))
+    .sort((a, b) => a.winRate - b.winRate || b.runs - a.runs || a.name.localeCompare(b.name));
+}
+
+function describeTimesOfDay(runs) {
+  const parts = [
+    ['Morning (6-12)', 6, 12],
+    ['Afternoon (12-18)', 12, 18],
+    ['Evening (18-24)', 18, 24],
+    ['Night (0-6)', 0, 6],
+  ];
+  const hour = (run) => Number(run.startedAt.slice(11, 13));
+  const dated = runs.filter((run) => run.startedAt);
+  return parts
+    .map(([name, from, to]) => ({ name, ...tally(dated.filter((run) => hour(run) >= from && hour(run) < to)) }))
+    .filter((part) => part.runs > 0);
+}
+
+/** In how many runs the player ended up carrying each weapon, and each type of weapon. */
+function describeWeapons(runs) {
+  const icons = new Map();
+  const carried = (key) => (run) => {
+    const weapons = run.players[0]?.weapons ?? [];
+    for (const { name, icon } of weapons) icons.set(name, icon);
+    return new Set(weapons.map((item) => item[key]).filter(Boolean));
+  };
+  return {
+    weapons: tallyBy(runs, carried('name')).map((row) => ({ ...row, icon: icons.get(row.name) })),
+    weaponTypes: tallyBy(runs, carried('type')),
+  };
+}
+
+// --- Counting --------------------------------------------------------------
+
 function tally(runs) {
-  const wins = runs.filter((run) => run.won).length;
+  const wins = countWhere(runs, (run) => run.won);
   return { runs: runs.length, wins, winRate: rate(wins, runs.length) };
 }
 
-function groupBy(runs, keysOf) {
+function groupBy(items, keysOf) {
   const groups = new Map();
-  for (const run of runs) {
-    for (const key of keysOf(run)) groups.set(key, [...(groups.get(key) ?? []), run]);
+  for (const item of items) {
+    for (const key of keysOf(item)) {
+      if (groups.has(key)) groups.get(key).push(item);
+      else groups.set(key, [item]);
+    }
   }
   return [...groups];
 }
 
+const byCount = (a, b) => b.runs - a.runs || a.name.localeCompare(b.name);
+
 const tallyBy = (runs, keysOf) =>
   groupBy(runs, keysOf)
     .map(([name, group]) => ({ name, ...tally(group) }))
-    .sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name));
+    .sort(byCount);
 
-const countBy = (runs, keysOf) =>
-  groupBy(runs, keysOf)
+const countBy = (items, keysOf) =>
+  groupBy(items, keysOf)
     .map(([name, group]) => ({ name, runs: group.length }))
-    .sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name));
+    .sort(byCount);

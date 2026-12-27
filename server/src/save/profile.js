@@ -1,4 +1,5 @@
 import { EXPECTED_ENTRIES, SaveFormatError, openSave } from './container.js';
+import { parseDetails } from './details.js';
 
 /*
  * Field offsets inside the decrypted entries. How each one was worked out and
@@ -22,6 +23,7 @@ const TABLE = { headerSize: 12, capacity: 1024, rowSize: 12, maxRows: 64 };
 /** Entry 10: the menu profile, with the character name and the expedition log. */
 const MENU = { entry: 10, name: 0x1962 };
 const NAME_BYTES = 0x22;
+const DETAILS_ENTRY = 12;
 
 const LOG = { magic: 'RSCL', firstRecord: 0x1c, recordSize: 0x750, records: 100 };
 const RECORD = {
@@ -34,6 +36,7 @@ const RECORD = {
   mode: 0x2d,
   nightlord: 0x2e,
   everdark: 0x2f,
+  partyTotals: 0x30,
   matchDepth: 0x44,
   players: 0x58,
   depthBefore: 0x748,
@@ -41,8 +44,23 @@ const RECORD = {
   depthAfter: 0x74c,
   ratingAfter: 0x74d,
 };
-const PLAYER = { size: 0x250, count: 3, name: 0x04, hero: 0x26, level: 0x28, runes: 0x30, weapons: 0x48 };
-const WEAPON = { size: 0x50, count: 6, empty: 0xffffffff };
+const PLAYER = {
+  size: 0x250,
+  count: 3,
+  seat: 0x00,
+  name: 0x04,
+  hero: 0x26,
+  level: 0x28,
+  flaskCharges: 0x2c,
+  runes: 0x30,
+  weapons: 0x48,
+  talismans: 0x228,
+};
+const WEAPON = { size: 0x50, count: 6 };
+const TALISMANS = 2;
+const EMPTY_SLOT = 0xffffffff;
+/** Talisman IDs carry the game's "accessory" category in their top bits. */
+const ITEM_ID_MASK = 0x0fffffff;
 
 const MODE_DEEP_OF_NIGHT = 2;
 const ENDINGS = ['day1', 'night1', 'day2', 'night2', 'nightlord'];
@@ -64,7 +82,9 @@ export function parseSave(file) {
     const menu = save.read(MENU.entry);
     const name = readName(menu, MENU.name);
     if (!name) throw new SaveFormatError('This save has no character in it yet.');
-    return { name, ...readCharacter(save.read(0), name), runs: readExpeditionLog(menu) };
+    const details = parseDetails(save.read(DETAILS_ENTRY));
+    const runs = readExpeditionLog(menu).map((run) => ({ ...run, details: details.get(run.number) ?? null }));
+    return { name, ...readCharacter(save.read(0), name), runs };
   } catch (error) {
     // Reading past the end of an entry means the layout is not the one we know.
     if (error instanceof RangeError) {
@@ -155,6 +175,13 @@ function readRun(record) {
     endedIn: ENDINGS[record[RECORD.endedIn]] ?? null,
     nightlordId: record[RECORD.nightlord],
     everdark: record[RECORD.everdark] === 1,
+    party: {
+      enemies: record.readUInt32LE(RECORD.partyTotals),
+      greatEnemies: record.readUInt32LE(RECORD.partyTotals + 4),
+      treasure: record.readUInt32LE(RECORD.partyTotals + 8),
+      graces: record.readUInt32LE(RECORD.partyTotals + 12),
+      rescues: record.readUInt32LE(RECORD.partyTotals + 16),
+    },
     deepOfNight: deepOfNight
       ? {
           matchDepth: record[RECORD.matchDepth],
@@ -170,15 +197,20 @@ function readRun(record) {
 }
 
 function readPlayer(block) {
-  const weaponIds = Array.from({ length: WEAPON.count }, (_, i) =>
-    block.readUInt32LE(PLAYER.weapons + i * WEAPON.size),
-  );
+  const readSlots = (first, count, size) =>
+    Array.from({ length: count }, (_, i) => block.readUInt32LE(first + i * size)).filter(
+      (id) => id !== EMPTY_SLOT && id !== 0,
+    );
   return {
+    // How the event log refers to this player: 1-3, in the order the party was made.
+    seat: block.readUInt32LE(PLAYER.seat),
     name: readName(block, PLAYER.name),
     heroId: block.readUInt16LE(PLAYER.hero),
     level: block.readUInt32LE(PLAYER.level),
+    flaskCharges: block.readUInt32LE(PLAYER.flaskCharges),
     runes: block.readUInt32LE(PLAYER.runes),
-    weaponIds: weaponIds.filter((id) => id !== WEAPON.empty && id !== 0),
+    weaponIds: readSlots(PLAYER.weapons, WEAPON.count, WEAPON.size),
+    talismanIds: readSlots(PLAYER.talismans, TALISMANS, 4).map((id) => id & ITEM_ID_MASK),
   };
 }
 

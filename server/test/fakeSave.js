@@ -1,4 +1,5 @@
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 
 /*
  * Builds an encrypted .sl2 from scratch so tests need no real player's save.
@@ -12,6 +13,7 @@ export function fakeSave({ name = 'Tarnished', namePosition = 0x4000, character 
   const entries = Array.from({ length: 14 }, () => Buffer.alloc(0x40));
   entries[0] = characterEntry({ name, namePosition, ...character });
   entries[10] = menuEntry(name, runs);
+  entries[12] = detailsEntry(runs);
   return pack(entries);
 }
 
@@ -25,8 +27,16 @@ export function fakeRun(overrides = {}) {
     mode: 0,
     nightlordId: 0,
     everdark: false,
-    players: [{ name: 'Tarnished', heroId: 1, level: 15, runes: 600_000, weaponIds: [3_000_000] }],
+    party: [120, 12, 40, 10, 5],
+    players: [fakePlayer()],
     ...overrides,
+  };
+}
+
+export function fakePlayer(overrides = {}) {
+  return {
+    seat: 2, name: 'Tarnished', heroId: 1, level: 15, flaskCharges: 5, runes: 600_000,
+    weaponIds: [3_000_000], talismanIds: [], ...overrides,
   };
 }
 
@@ -79,6 +89,7 @@ function menuEntry(name, runs) {
     record[0x2d] = run.mode;
     record[0x2e] = run.nightlordId;
     record[0x2f] = run.everdark ? 1 : 0;
+    run.party.forEach((value, i) => record.writeUInt32LE(value, 0x30 + i * 4));
     if (run.deepOfNight) {
       const { matchDepth, before, after } = run.deepOfNight;
       record[0x44] = matchDepth;
@@ -88,16 +99,96 @@ function menuEntry(name, runs) {
     }
     run.players.forEach((player, seat) => {
       const block = record.subarray(0x58 + seat * 0x250, 0x58 + (seat + 1) * 0x250);
+      block.writeUInt32LE(player.seat, 0x00);
       block.write(`${player.name}\0`, 0x04, 'utf16le');
       block.writeUInt16LE(player.heroId, 0x26);
       block.writeUInt32LE(player.level, 0x28);
+      block.writeUInt32LE(player.flaskCharges, 0x2c);
       block.writeUInt32LE(player.runes, 0x30);
       for (let i = 0; i < 6; i += 1) {
         block.writeUInt32LE(player.weaponIds[i] ?? 0xffffffff, 0x48 + i * 0x50);
       }
+      for (let i = 0; i < 2; i += 1) {
+        const id = player.talismanIds[i];
+        block.writeUInt32LE(id === undefined ? 0xffffffff : 0x20000000 + id, 0x228 + i * 4);
+      }
     });
   });
   return entry;
+}
+
+/** Runs without `details` get no detail file, as if the game had not written one. */
+function detailsEntry(runs) {
+  const slotSize = 0x8c04;
+  const entry = Buffer.alloc(0x14 + 100 * slotSize);
+  entry.write('RSLT', 4, 'latin1');
+  runs.forEach(({ number, details }, slot) => {
+    if (!details) return;
+    const packed = deflateSync(details.raw ?? detailFile(number, details));
+    const header = Buffer.alloc(0x4c);
+    header.write('DCX\0', 0x00, 'latin1');
+    header.write('DCS\0', 0x18, 'latin1');
+    header.writeUInt32BE(packed.length, 0x20);
+    header.write('DCP\0DFLT', 0x24, 'latin1');
+    header.write('DCA\0', 0x44, 'latin1');
+    const at = 0x14 + slot * slotSize;
+    entry.writeUInt32LE(header.length + packed.length, at);
+    Buffer.concat([header, packed]).copy(entry, at + 4);
+  });
+  return entry;
+}
+
+/** `markers`: [id, x, y, icon, changedTo?] with x and y already packed; `routes`: lists of [ms, x, y]. */
+function detailFile(number, { mapId = 0, circles = [], markers = [], routes = [], events = [] }) {
+  const parts = [];
+  const put = (size, write) => {
+    const part = Buffer.alloc(size);
+    write(part);
+    parts.push(part);
+  };
+  const count = (value) => put(2, (b) => b.writeUInt16LE(value));
+
+  put(9, (b) => (b.writeUInt32LE(number, 4), (b[8] = circles.length)));
+  for (const [day, stage, radius, x, y, from, to] of circles) {
+    put(22, (b) => {
+      [b[0], b[1]] = [day, stage];
+      [radius, x, y].forEach((value, i) => b.writeFloatLE(value, 2 + i * 4));
+      b.writeUInt32LE(from, 14);
+      b.writeUInt32LE(to, 18);
+    });
+  }
+  put(5, (b) => (b[4] = mapId));
+
+  const changes = markers.filter((marker) => marker[4] !== undefined);
+  count(markers.length + changes.length);
+  for (const [id, x, y] of markers) {
+    put(12, (b) => (b.writeUInt32LE(id, 0), b.writeUIntLE(y | (x << 12), 5, 3)));
+  }
+  for (const [id, , , , changedTo] of changes) {
+    put(12, (b) => (b.writeUInt32LE(id, 0), (b[4] = 2), b.writeUIntLE(changedTo << 8, 5, 3)));
+  }
+  count(markers.length);
+  for (const [id, , , icon] of markers) put(10, (b) => (b.writeUInt32LE(id, 0), b.writeUInt16LE(icon, 4)));
+
+  for (let i = 0; i < 3; i += 1) {
+    count(routes[i]?.length ?? 0);
+    for (const [ms, x, y] of routes[i] ?? []) {
+      put(8, (b) => (b.writeUInt32LE(ms, 0), b.writeUInt32LE(((x << 20) | (y << 8)) >>> 0, 4)));
+    }
+  }
+  count(events.length);
+  for (const [at, type, subject = 0, subjectId = 0xffffffff, x = 0, y = 0] of events) {
+    put(25, (b) => {
+      b.writeUInt32LE(at, 0);
+      b.writeUInt32LE(type, 4);
+      b[8] = subject;
+      b.writeUInt32LE(subjectId, 9);
+      b.writeFloatLE(x, 13);
+      b.writeFloatLE(y, 17);
+      b.writeInt32LE(-1, 21);
+    });
+  }
+  return Buffer.concat(parts);
 }
 
 function pack(entries) {
