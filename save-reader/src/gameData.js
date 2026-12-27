@@ -116,6 +116,11 @@ export function talisman(id) {
 
 export const enemyName = (id) => names.enemies[id] ?? null;
 
+/** One night 1 fight that the game logs under another name when it is lost. */
+const SAME_FIGHT = { 'Demon in Pain': 'Demon from Below' };
+
+export const fightName = (enemy) => SAME_FIGHT[enemy] ?? enemy;
+
 /** The line the game's own result timeline shows for an event, or null if it shows none. */
 export const eventLine = (type) => names.events[type] ?? null;
 

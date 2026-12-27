@@ -42,6 +42,7 @@ export function fakePlayer(overrides = {}) {
 
 function characterEntry({
   name, namePosition, rating = 0, runs = 0, wins = 0, currentStreak = 0, bestStreak = 0,
+  deepCurrentStreak = 0, deepBestStreak = 0,
   peakDepth = 0, peakRating = 0, heroes = {}, nightlords = {},
 }) {
   const entry = Buffer.alloc(namePosition + 0x2c000);
@@ -52,8 +53,10 @@ function characterEntry({
   put(0x104, rating);
   put(0xdbb5, runs);
   put(0xdbb9, wins);
-  put(0xdbc5, currentStreak);
-  put(0xdbc9, bestStreak);
+  put(0xdbbd, currentStreak);
+  put(0xdbc1, bestStreak);
+  put(0xdbc5, deepCurrentStreak);
+  put(0xdbc9, deepBestStreak);
   put(0xdbd1, peakDepth);
   put(0xdbd5, peakRating);
   const table = (offset, firstId, rows) => {

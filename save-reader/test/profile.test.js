@@ -9,14 +9,16 @@ test('reads lifetime counters and Deep of Night standing', async () => {
     fakeSave({
       character: {
         rating: 6000, peakRating: 6950, peakDepth: 5,
-        runs: 12, wins: 8, currentStreak: 2, bestStreak: 5,
+        runs: 12, wins: 8, currentStreak: 2, bestStreak: 5, deepCurrentStreak: 1, deepBestStreak: 3,
         heroes: { 3: [10, 7], 9: [2, 1] },
         nightlords: { 0: [5, 1], 8: [3, 2] },
       },
     }),
   );
   assert.equal(save.name, 'Tarnished');
-  assert.deepEqual(save.deepOfNight, { rating: 6000, peakRating: 6950, peakDepth: 5 });
+  assert.deepEqual(save.deepOfNight, {
+    rating: 6000, peakRating: 6950, peakDepth: 5, currentStreak: 1, bestStreak: 3,
+  });
   assert.equal(save.lifetime.runs, 12);
   assert.equal(save.lifetime.wins, 8);
   assert.equal(save.lifetime.currentStreak, 2);

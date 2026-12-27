@@ -2,6 +2,7 @@ import {
   NIGHTLORDS,
   WITHOUT_EVERDARK,
   depthForRating,
+  fightName,
   heroName,
   mapName,
   nightlord,
@@ -104,7 +105,7 @@ function describeLifetime({ heroes, nightlords, ...totals }) {
   };
 }
 
-function describeDeepOfNight({ rating, peakRating, peakDepth }, runs) {
+function describeDeepOfNight({ rating, peakRating, peakDepth, currentStreak, bestStreak }, runs) {
   const played = runs.filter((run) => run.deepOfNight);
   // Never entered: the mode unlocks late, so this is normal for newer players.
   if (played.length === 0 && peakRating === 0) return null;
@@ -113,6 +114,8 @@ function describeDeepOfNight({ rating, peakRating, peakDepth }, runs) {
     depth: played.at(-1)?.deepOfNight.depthAfter ?? depthForRating(rating),
     peakRating,
     peakDepth,
+    currentStreak,
+    bestStreak,
     series: played.map((run) => ({
       number: run.number,
       startedAt: run.startedAt,
@@ -243,7 +246,7 @@ function describeNightBosses(runs) {
     (run.details?.timeline ?? [])
       .filter((event) => event.enemy && ['night1', 'night2'].includes(event.phase))
       .filter((event) => event.nightBoss || event.kind === 'defeated')
-      .map((event) => ({ name: event.enemy, night: event.phase === 'night1' ? 1 : 2, won: Boolean(event.nightBoss) })),
+      .map((event) => ({ name: fightName(event.enemy), night: event.phase === 'night1' ? 1 : 2, won: Boolean(event.nightBoss) })),
   );
   return groupBy(fights, ({ name, night }) => [`${night}:${name}`])
     .map(([, group]) => ({ name: group[0].name, night: group[0].night, ...tally(group) }))

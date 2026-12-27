@@ -76,3 +76,12 @@ test('weapon rarity agrees with the event log', { skip: path ? false : 'NIGHTREI
     for (const { id } of reds) assert.equal(weapon(id).rarity, 'rare', `run ${number}: red ${id}`);
   }
 });
+
+test('current streaks match the victories at the end of the log', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
+  const { lifetime, deepOfNight, runs } = await parseSave(await readFile(path));
+  const lastWins = (group) => group.length - 1 - group.findLastIndex((run) => !run.won);
+  const deep = runs.filter((run) => run.deepOfNight);
+  assert.equal(lastWins(deep), deepOfNight.currentStreak);
+  // Pinned runs from long ago leave gaps, so the log can only show a streak at least this long.
+  assert.ok(lastWins(runs.filter((run) => !run.deepOfNight)) >= Math.min(1, lifetime.currentStreak));
+});

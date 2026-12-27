@@ -27,7 +27,8 @@ Offsets are relative to the character's name (UTF-16), because the inventory bef
 |---|---|---|
 | `0x104` | u32 | Deep of Night rating |
 | `0xDBB5` / `0xDBB9` | u32 | Expeditions / victories |
-| `0xDBC5` / `0xDBC9` | u32 | Current / best win streak |
+| `0xDBBD` / `0xDBC1` | u32 | Current / best win streak in normal expeditions |
+| `0xDBC5` / `0xDBC9` | u32 | Current / best win streak in Deep of Night |
 | `0xDBD1` / `0xDBD5` | u32 | Highest Depth / highest rating |
 | `0x2A77D` | table | Per Nightfarer (IDs 1-10): expeditions, victories |
 | `0x2B939` | table | Per Nightlord (IDs 0-9): victories, Everdark victories |

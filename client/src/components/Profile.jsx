@@ -121,7 +121,9 @@ function Headlines({ lifetime, recorded, onOpenRun, onShowNightlord }) {
         <Stat
           label="Best win streak"
           value={number(lifetime.bestStreak)}
-          note={lifetime.currentStreak > 0 ? `lifetime, ${number(lifetime.currentStreak)} right now` : 'lifetime'}
+          note={`normal expeditions, lifetime${
+            lifetime.currentStreak > 0 ? `, ${number(lifetime.currentStreak)} right now` : ''
+          }`}
         />
         {recorded.runs > 0 && (
           <Stat

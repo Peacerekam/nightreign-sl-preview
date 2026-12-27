@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readProfile } from '../src/index.js';
+import names from '../src/gameNames.json' with { type: 'json' };
 import { fakePlayer, fakeRun, fakeSave } from './fakeSave.js';
 
 const armed = (...ids) => ids.map((id) => ({ id, red: false }));
@@ -11,6 +12,8 @@ function profile(runs, character) {
   const numbered = runs.map((run, i) => fakeRun({ number: i + 1, players: [me, friend], ...run }));
   return readProfile(fakeSave({ runs: numbered, character }));
 }
+
+const idOf = (enemy) => Number(Object.keys(names.enemies).find((id) => names.enemies[id] === enemy));
 
 /** Nightlords come hardest first, so look them up by ID. */
 const at = ({ nightlords }, id) => nightlords.find((matchup) => matchup.id === id);
@@ -237,4 +240,13 @@ test('one lost run does not put a Nightlord above those with a real record', asy
     ...[true, false, false, false].map((won) => ({ nightlordId: 4, won })),
   ]);
   assert.deepEqual(recorded.nightlords.slice(0, 2).map(({ id }) => id), [4, 3]);
+});
+
+test('the Demon fight is one night boss, whichever name the game logs', async () => {
+  const night = (event) => ({ details: { events: [[0, 9101], event] } });
+  const { recorded } = await profile([
+    night([10, 10111, 1, idOf('Demon from Below')]),
+    { won: false, endedIn: 1, ...night([10, 9500, 1, idOf('Demon in Pain')]) },
+  ]);
+  assert.deepEqual(recorded.nightBosses.map(({ name, runs, wins }) => [name, runs, wins]), [['Demon from Below', 2, 1]]);
 });

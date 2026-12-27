@@ -12,8 +12,10 @@ const CHARACTER = {
   rating: 0x104,
   runs: 0xdbb5,
   wins: 0xdbb9,
-  currentStreak: 0xdbc5,
-  bestStreak: 0xdbc9,
+  currentStreak: 0xdbbd,
+  bestStreak: 0xdbc1,
+  deepCurrentStreak: 0xdbc5,
+  deepBestStreak: 0xdbc9,
   peakDepth: 0xdbd1,
   peakRating: 0xdbd5,
   heroTable: 0x2a77d,
@@ -126,6 +128,8 @@ function readCharacter(character, name) {
           rating: u32(CHARACTER.rating),
           peakRating: u32(CHARACTER.peakRating),
           peakDepth: u32(CHARACTER.peakDepth),
+          currentStreak: u32(CHARACTER.deepCurrentStreak),
+          bestStreak: u32(CHARACTER.deepBestStreak),
         },
       };
     }
