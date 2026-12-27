@@ -36,6 +36,8 @@ export default function RatingChart({ series, onOpenRun }) {
   );
   const last = series.length - 1;
   const point = active === null ? null : series[active];
+  // The readout under the chart has a place of its own, so it is never left empty.
+  const read = point ?? (isBelow ? series[last] : null);
 
   const pointAt = (event) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -117,29 +119,30 @@ export default function RatingChart({ series, onOpenRun }) {
           <circle className="dot" cx={x(active ?? last)} cy={y((point ?? series[last]).ratingAfter)} r={5} />
         </svg>
       )}
-      {point ? (
+      {read && (
         <div className="tooltip" style={isBelow ? undefined : besidePoint(x(active), width, active > last / 2)}>
           <strong>
-            {number(point.ratingAfter)} ({signed(point.ratingAfter - point.ratingBefore)})
+            {number(read.ratingAfter)} ({signed(read.ratingAfter - read.ratingBefore)})
           </strong>
           <span className="with-icon">
-            <NightlordIcon id={point.nightlord.id} everdark={point.everdark} size={28} />
+            <NightlordIcon id={read.nightlord.id} everdark={read.everdark} size={28} />
             <span>
-              {point.won ? 'Victory' : 'Defeat'}, {point.everdark && 'Everdark '}
-              {point.nightlord.expedition}
+              {read.won ? 'Victory' : 'Defeat'}, {read.everdark && 'Everdark '}
+              {read.nightlord.expedition}
             </span>
           </span>
-          <span>{date(point.startedAt)}</span>
+          <span>
+            {date(read.startedAt)}
+            {!point && ', your latest. Touch the line to read another.'}
+          </span>
           {isBelow ? (
-            <button type="button" className="link" onClick={() => onOpenRun(point.number)}>
+            <button type="button" className="link" onClick={() => onOpenRun(read.number)}>
               Open this expedition
             </button>
           ) : (
             <span>Click or press Enter to open this expedition</span>
           )}
         </div>
-      ) : (
-        isBelow && <p className="tooltip muted">Choose a point on the line to read that expedition.</p>
       )}
     </div>
   );

@@ -9,7 +9,7 @@ export default function Everdark({ everdark }) {
     ['Normal', everdark.normal],
   ].filter(([, { possible }]) => possible > 0);
   return (
-    <section className="panel">
+    <section className="panel" id="everdark">
       <h2>Everdark Sovereigns</h2>
       <p className="muted">
         How often the Nightlord turned out to be Everdark in the recorded expeditions. Night Aspect and Dreglord have no Everdark version, so they

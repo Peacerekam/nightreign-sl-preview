@@ -47,6 +47,7 @@ export default function Profile({ profile, news }) {
     hasRuns && ['expeditions', 'Expeditions'],
     hasMaps && ['footprints', 'Footprints'],
     hasRuns && ['dangers', 'Dangers'],
+    recorded.everdark.possible > 0 && ['everdark', 'Everdark'],
     ['nightfarers', 'Nightfarers'],
     hasBuilds && ['relics', 'Relics'],
     hasRuns && ['habits', 'Habits'],

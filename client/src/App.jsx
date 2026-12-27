@@ -22,7 +22,12 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <span className="brand">Nightreign Hub</span>
+        <span className="brand">
+          <svg viewBox="5 4 17 24" width="13" height="19" aria-hidden="true">
+            <path d="M20 5a12 12 0 1 0 0 22 9.500 9.500 0 0 1 0-22" fill="currentColor" />
+          </svg>
+          Nightreign Hub
+        </span>
         {profile && (
           <FilePicker className="button" onFiles={open} disabled={Boolean(busy)}>
             {busy ? 'Reading…' : isDemo ? 'Open your save' : 'Open another save'}

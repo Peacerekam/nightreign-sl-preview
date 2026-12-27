@@ -11,6 +11,7 @@ export default function Welcome({ busy, error, onFiles, onDemo }) {
     try {
       await navigator.clipboard.writeText(SAVE_FOLDER);
       setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
@@ -59,20 +60,31 @@ export default function Welcome({ busy, error, onFiles, onDemo }) {
         {error}
       </p>
 
-      <p className="hint">
-        On PC the save is in a numbered folder inside <code>{SAVE_FOLDER}</code>{' '}
-        <button type="button" className="link mouse-only" onClick={copyFolder}>
-          {copied ? 'Copied' : 'Copy path'}
-        </button>
-      </p>
-      <p className="hint">
-        The game forgets all but your last 100 expeditions. This page keeps every one it has seen, so open your save
-        here now and then. Have older copies of it? Choose them all at once.
-      </p>
-      <p className="hint">
-        Nothing leaves this device. Your browser reads the save without changing it, and you can remove what it keeps
-        whenever you like.
-      </p>
+      <dl className="facts">
+        <div>
+          <dt>Where it is</dt>
+          <dd>
+            On PC, in a numbered folder inside <code>{SAVE_FOLDER}</code>{' '}
+            <button type="button" className="link mouse-only" onClick={copyFolder}>
+              {copied ? 'Copied' : 'Copy path'}
+            </button>
+          </dd>
+        </div>
+        <div>
+          <dt>What is kept</dt>
+          <dd>
+            The game forgets all but your last 100 expeditions. This page keeps every one it has seen, so open your save
+            here now and then. Have older copies of it? Choose them all at once.
+          </dd>
+        </div>
+        <div>
+          <dt>Who sees it</dt>
+          <dd>
+            Only you. Your browser reads the save without changing it, nothing leaves this device, and you can remove
+            what it keeps whenever you like.
+          </dd>
+        </div>
+      </dl>
     </section>
   );
 }
