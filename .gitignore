@@ -10,3 +10,6 @@ coverage/
 *.sl2
 *.sl2.bak
 /saves/
+
+# Artwork taken from the game by `npm run extract-assets`
+/client/public/game/
