@@ -143,8 +143,8 @@ function detailsEntry(runs) {
   return entry;
 }
 
-/** `markers`: [id, x, y, icon, changedTo?] with x and y already packed; `routes`: lists of [ms, x, y]. */
-function detailFile(number, { mapId = 0, circles = [], markers = [], routes = [], events = [] }) {
+/** `relics`: per player a list of [id, effects, curses], in the files of today's game. `markers`: [id, x, y, icon, changedTo?] with x and y already packed; `routes`: lists of [ms, x, y]. */
+function detailFile(number, { mapId = 0, circles = [], markers = [], routes = [], events = [], relics }) {
   const parts = [];
   const put = (size, write) => {
     const part = Buffer.alloc(size);
@@ -153,7 +153,7 @@ function detailFile(number, { mapId = 0, circles = [], markers = [], routes = []
   };
   const count = (value) => put(2, (b) => b.writeUInt16LE(value));
 
-  put(9, (b) => (b.writeUInt32LE(number, 4), (b[8] = circles.length)));
+  put(9, (b) => (b.writeUInt32LE(relics ? 9 : 8, 0), b.writeUInt32LE(number, 4), (b[8] = circles.length)));
   for (const [day, stage, radius, x, y, from, to] of circles) {
     put(22, (b) => {
       [b[0], b[1]] = [day, stage];
@@ -192,6 +192,28 @@ function detailFile(number, { mapId = 0, circles = [], markers = [], routes = []
       b.writeFloatLE(y, 17);
       b.writeInt32LE(-1, 21);
     });
+  }
+  if (relics) {
+    // Weapons and names come first, then each player's powers, effects and six relics.
+    count(2);
+    put(2 * 80, () => {});
+    count(1);
+    put(42, () => {});
+    for (let i = 0; i < 3; i += 1) {
+      count(3);
+      count(2);
+      put(3 * 4 + 2 * 5, (b) => b.fill(0xaa));
+      for (let slot = 0; slot < 6; slot += 1) {
+        const [id, effects = [], curses = []] = relics[i]?.[slot] ?? [];
+        put(28, (b) => {
+          b.fill(0xff);
+          if (id === undefined) return;
+          b.writeUInt32LE((0x80000000 + id) >>> 0, 0);
+          effects.forEach((effect, n) => b.writeUInt32LE(effect, 4 + n * 4));
+          curses.forEach((curse, n) => b.writeUInt32LE(curse, 16 + n * 4));
+        });
+      }
+    }
   }
   return Buffer.concat(parts);
 }

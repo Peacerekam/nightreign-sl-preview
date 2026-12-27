@@ -6,9 +6,11 @@ import {
   heroName,
   mapName,
   nightlord,
+  relic,
   talisman,
   weapon,
 } from './gameData.js';
+import { describeBuilds } from './builds.js';
 import { describeNemesis } from './nemesis.js';
 import { describeStraying } from './routes.js';
 import { CONCEALED_MAP, CONCEALED_NIGHTLORD, deathsIn, describeTimeline } from './timeline.js';
@@ -62,6 +64,7 @@ function describeRun({ nightlordId, players, details, ...run }) {
       hero: { id: heroId, name: heroName(heroId) },
       weapons: weapons.map(({ id, red }) => weapon(id, red)),
       talismans: talismanIds.map(talisman),
+      relics: details?.relics?.[i]?.map(relic) ?? null,
       ...(i > 0 && details && { rescuedYou: count('rescuedBy', i), rescuedByYou: count('rescued', i) }),
     })),
     details: details && {
@@ -171,6 +174,7 @@ function describeRecorded(runs) {
     timesOfDay: describeTimesOfDay(runs),
     companions: tallyBy(runs, (run) => run.players.slice(1).map((player) => player.name)),
     ...describeWeapons(runs),
+    builds: describeBuilds(runs),
   };
 }
 

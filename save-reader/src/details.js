@@ -14,6 +14,15 @@ const MARKER_ICON_SIZE = 10;
 const ROUTE_POINT_SIZE = 8;
 const EVENT_SIZE = 25;
 const PLAYERS = 3;
+/** Files from before this version, from the game's first months, end with something else. */
+const FIRST_VERSION_WITH_RELICS = 9;
+const WEAPON_SIZE = 80;
+const PLAYER_NAME_SIZE = 42;
+const RELICS = 6;
+const RELIC_SIZE = 28;
+/** Relic IDs carry a flag in their top bit. */
+const RELIC_ID_MASK = 0x7fffffff;
+const NONE = 0xffffffff;
 
 /** Real files are about 20 KB. The limit stops a crafted file from inflating without end. */
 const MAX_DETAIL_SIZE = 1024 * 1024;
@@ -93,7 +102,19 @@ function readDetail(file) {
   for (let i = 0; i < PLAYERS; i += 1) routes.push(readRoute(list(count(), ROUTE_POINT_SIZE, (p) => p), file));
   const events = list(count(), EVENT_SIZE, (p) => readEvent(file, p));
 
-  return { mapId, circles: circles.filter(({ stage }) => stage > 0), markers: finalMarkers(markers, icons), routes, events };
+  // Equipment at the end: only the relics are not in the expedition log as well.
+  let relics = null;
+  if (file.u32(0) >= FIRST_VERSION_WITH_RELICS) {
+    at += 2 + file.u16(at) * WEAPON_SIZE;
+    at += 2 + file.u16(at) * PLAYER_NAME_SIZE;
+    relics = Array.from({ length: PLAYERS }, () => {
+      const [powers, effects] = [count(), count()];
+      at += powers * 4 + effects * 5;
+      return list(RELICS, RELIC_SIZE, (p) => readRelic(file, p)).filter(Boolean);
+    });
+  }
+
+  return { relics, mapId, circles: circles.filter(({ stage }) => stage > 0), markers: finalMarkers(markers, icons), routes, events };
 }
 
 /**
@@ -155,6 +176,13 @@ function finalMarkers(markers, icons) {
     seen.add(id);
     return { icon, x, y };
   });
+}
+
+function readRelic(file, p) {
+  const id = file.u32(p);
+  if (id === 0 || id === NONE) return null;
+  const three = (at) => [0, 4, 8].map((offset) => file.u32(at + offset)).filter((effect) => effect !== NONE && effect !== 0);
+  return { id: id & RELIC_ID_MASK, effectIds: three(p + 4), curseIds: three(p + 16) };
 }
 
 function readEvent(file, p) {

@@ -8,6 +8,7 @@ import { HeroPortrait, NightlordIcon } from './GameIcon.jsx';
 import History, { NO_FILTERS } from './History.jsx';
 import Nightfarers from './Nightfarers.jsx';
 import Nightlords from './Nightlords.jsx';
+import { Builds } from './Relics.jsx';
 import SectionNav from './SectionNav.jsx';
 import {
   Companions,
@@ -26,6 +27,7 @@ export default function Profile({ profile, news }) {
   const forgetWanted = useCallback(() => setWanted(null), []);
   const main = lifetime.heroes[0];
   const hasRuns = recorded.runs > 0;
+  const hasBuilds = recorded.builds.length > 0;
   const hasMaps = runs.some((run) => run.map);
 
   const openRun = (run) => {
@@ -46,6 +48,7 @@ export default function Profile({ profile, news }) {
     hasMaps && ['footprints', 'Footprints'],
     hasRuns && ['dangers', 'Dangers'],
     ['nightfarers', 'Nightfarers'],
+    hasBuilds && ['relics', 'Relics'],
     hasRuns && ['habits', 'Habits'],
   ].filter(Boolean);
 
@@ -80,6 +83,7 @@ export default function Profile({ profile, news }) {
         {hasRuns && <Dangers recorded={recorded} onOpenRun={openRun} />}
         <Everdark everdark={recorded.everdark} />
         <Nightfarers heroes={lifetime.heroes} />
+        {hasBuilds && <Builds builds={recorded.builds} />}
 
         {hasRuns && (
           <section id="habits" className="habits">

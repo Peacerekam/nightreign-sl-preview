@@ -63,6 +63,18 @@ async function readNames() {
     const name = find(['AccessoryName', 'AccessoryName_dlc01'], id);
     if (name) talismans[id] = [name, row.readInt16LE(0x14)];
   }
+  const relics = {};
+  for (const [id, row] of params.rows('EquipParamAntique')) {
+    const name = find(['AntiqueName', 'AntiqueName_dlc01'], id);
+    if (name) relics[id] = [name, row.readUInt16LE(0x1c)];
+  }
+  // What relics do. Many effects share the text of another one, named by one of three fields.
+  const effects = {};
+  for (const [id, row] of params.rows('AttachEffectParam')) {
+    const texts = [id, ...[0x1c, 0x0c, 0x38].map((field) => row.readInt32LE(field))];
+    const line = texts.map((text) => find(['AttachEffectName', 'AttachEffectName_dlc01'], text)).find(Boolean);
+    if (line) effects[id] = line.trim().replace(/\s+/g, ' ');
+  }
   const enemies = {};
   for (const file of ['NpcName', 'NpcName_dlc01']) {
     for (const [id, name] of text.get(file)) if (name.trim()) enemies[id] = name;
@@ -73,7 +85,7 @@ async function readNames() {
     const line = find(['CL_MenuText', 'CL_MenuText_dlc01'], row.readInt32LE(8));
     if (line) events[id] = line.trim();
   }
-  return { weapons, talismans, enemies, events };
+  return { weapons, talismans, relics, effects, enemies, events };
 }
 
 function readTextFiles() {
@@ -161,7 +173,7 @@ async function saveIcons(icons) {
   for (const [id, icon] of Object.entries(EVERDARK_ICONS)) {
     await save(`MENU_MenuIcon_${icon}`, `nightlords/${id}-everdark.webp`, 160);
   }
-  for (const kind of ['weapons', 'talismans']) {
+  for (const kind of ['weapons', 'talismans', 'relics']) {
     const wanted = new Set(Object.values(names[kind]).map(([, icon]) => icon));
     let saved = 0;
     for (const icon of wanted) {

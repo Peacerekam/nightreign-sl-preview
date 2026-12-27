@@ -8,11 +8,12 @@ export const VIEW = { x: 60, y: 50, size: 1320 };
 const MARKER_SIZE = 46;
 /** The width everything below was sized for. Smaller maps draw their marks and routes larger. */
 const COMFORTABLE_WIDTH = 600;
+export const boostFor = (width) => Math.min(2, Math.max(1, COMFORTABLE_WIDTH / (width || COMFORTABLE_WIDTH)));
 
 /** `now` is in seconds; everything after it has not happened yet. */
 export default function RouteMap({ run, now, selected, onSelect }) {
   const [frame, width] = useWidth();
-  const boost = Math.min(2, Math.max(1, COMFORTABLE_WIDTH / (width || COMFORTABLE_WIDTH)));
+  const boost = boostFor(width);
   const markerSize = MARKER_SIZE * Math.sqrt(boost);
   const { map, details } = run;
   const { circles, markers, routes, timeline } = details;

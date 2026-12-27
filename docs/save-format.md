@@ -81,7 +81,14 @@ Slots of `0x8C04` bytes start at `0x14`: `[u32 size][DCX file]`, zlib inside. Un
 | Marker icons | u16 count, then 10 bytes: u32 marker ID, u16 icon, u16 flags, u16 affinity icon |
 | Routes | Three lists, save owner first, others in player order: u16 count, then u32 ms and u32 position (x in the top 12 bits, y in the next 12). 0 means no position |
 | Events | u16 count, then 25 bytes: u32 ms, u32 type, u8 subject kind, u32 subject ID, f32 x, f32 y, i32 slot |
-| Rest | Equipment and effects. **Not decoded** |
+| Weapons | u16 count, then 80 bytes each. Not read, the expedition log has them |
+| Names | u16 count, then 42 bytes each: u64 Steam ID, 17 UTF-16 characters |
+| Relics | For each of the three players: u16 power count, u16 effect count, u32 per power, u32 per effect, u8 per effect, then six relics |
+
+The last three parts are in files of version 9. Runs from the game's first months have version 8, which
+ends differently and has no relics. A relic is 28 bytes: u32 ID with the top bit set, three u32 effects,
+three u32 curses, with `0xFFFFFFFF` for none. Names are in the game's `AntiqueName` and `AttachEffectName`;
+effects without a name of their own use another one's, given at `0x1C` of `AttachEffectParam`.
 
 Positions are metres from the top-left of the map picture (1536 x 1536). Packed ones are 12-bit
 floats: `2^(e + 3) * (1 + m / 256) - 8`, with `e` the top 4 bits and `m` the low 8.
@@ -121,6 +128,8 @@ and 1430 for the Crater's upgrade to legendary.
 - **Rescue direction:** before 5001 the owner had barely moved, before 5005 the teammate had.
 - **Route order:** at each rescue the teammate named is a median 3.6 m away; 10.4 m if swapped.
 - **Positions:** players are inside the 40 m circle when each night closes, as the game forces them to be.
+- **Relics:** all 204 version 9 files are read to their last byte, and all 3 548 relics in them have a
+  name. Of the owner's 102 most recent ones, 101 are in their vault with the same effects.
 - **Concealment (events 11350 and 11360):** counting +100 for each, the published rating rules give
   the exact rating change of all 107 Deep of Night victories.
 

@@ -3,6 +3,7 @@ import { duration, number, plural, signed, time } from '../format.js';
 import { EventMarkIcon, LEGEND } from './EventMark.jsx';
 import { HeroPortrait, NightlordIcon, TalismanIcon, WeaponIcon } from './GameIcon.jsx';
 import { Rarity } from './Rarity.jsx';
+import { WornRelics } from './Relics.jsx';
 import RouteMap, { positionAt, VIEW } from './RouteMap.jsx';
 
 /** Seconds of expedition shown per second of replay: a full run takes about 20 seconds. */
@@ -68,7 +69,7 @@ function Total({ label, value }) {
 }
 
 function Player({ player, index, run }) {
-  const { name, hero, level, runes, flaskCharges, weapons, talismans, rescuedYou, rescuedByYou } = player;
+  const { name, hero, level, runes, flaskCharges, weapons, talismans, relics, rescuedYou, rescuedByYou } = player;
   return (
     <li>
       <div className="with-icon">
@@ -103,6 +104,7 @@ function Player({ player, index, run }) {
           </li>
         ))}
       </ul>
+      <WornRelics relics={relics} />
       {index === 0 && run.rescues && (
         <p className="muted">
           {run.deaths === 0 ? 'Never died' : `Died ${times(run.deaths)}`}, was {neverOr(run.rescues.received, 'rescued')},

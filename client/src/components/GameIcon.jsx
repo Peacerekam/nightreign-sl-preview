@@ -37,6 +37,10 @@ export const WeaponIcon = ({ icon, rarity, size = 36 }) => (
   <GameIcon key={icon} path={icon && `weapons/${icon}`} size={size} className={`slot ${rarity ? `rarity-${rarity}` : ''}`} />
 );
 
+export const RelicIcon = ({ icon, size = 40 }) => (
+  <GameIcon key={icon} path={icon && `relics/${icon}`} size={size} className="slot" />
+);
+
 export const TalismanIcon = ({ icon, size = 36 }) => (
   <GameIcon key={icon} path={icon && `talismans/${icon}`} size={size} className="slot" />
 );

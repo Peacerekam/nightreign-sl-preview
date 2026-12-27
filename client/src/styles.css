@@ -646,6 +646,90 @@ h4 {
   margin: 0;
 }
 
+/* Relics */
+.relic-icons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.relics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.9rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.relics > li {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+}
+.relics ul {
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.relics .curse::before {
+  content: 'Drawback: ';
+  color: var(--ink);
+}
+.builds {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+.builds > li {
+  border-top: 1px solid var(--line);
+}
+.builds summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.5rem 5.5rem 6.2rem;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+.builds summary::-webkit-details-marker,
+.worn-relics summary::-webkit-details-marker {
+  display: none;
+}
+.builds summary:hover,
+.builds details[open] summary {
+  background: var(--raised);
+}
+.builds summary .num {
+  text-align: right;
+}
+.builds .relics {
+  padding: 0.75rem 0.5rem 1.25rem;
+  background: var(--raised);
+}
+.builds + .muted {
+  margin-top: 0.75rem;
+}
+.worn-relics summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.worn-relics summary > span:first-child {
+  color: var(--gold-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.worn-relics .relics {
+  margin-top: 0.6rem;
+}
+
 /* Footprints */
 .footprints {
   display: grid;
@@ -748,7 +832,7 @@ h4 {
 .runs > li {
   border-top: 1px solid var(--line);
 }
-.run summary {
+.run > summary {
   display: grid;
   grid-template-columns: 9rem minmax(0, 1.35fr) minmax(0, 1.35fr) 3.2rem 4rem 6.2rem 0.7rem;
   gap: 1rem;
@@ -757,10 +841,10 @@ h4 {
   cursor: pointer;
   list-style: none;
 }
-.run summary::-webkit-details-marker {
+.run > summary::-webkit-details-marker {
   display: none;
 }
-.run summary::after {
+.run > summary::after {
   content: '';
   width: 0.5rem;
   height: 0.5rem;
@@ -769,12 +853,12 @@ h4 {
   rotate: 45deg;
   translate: 0 -2px;
 }
-.run[open] summary::after {
+.run[open] > summary::after {
   rotate: 225deg;
   translate: 0 2px;
 }
-.run summary:hover,
-.run[open] summary {
+.run > summary:hover,
+.run[open] > summary {
   background: var(--raised);
 }
 .result {
@@ -1158,7 +1242,7 @@ h4 {
 
 /* On a computer, the row of an open expedition stays in view: it says which one this is, and closes it. */
 @media (min-width: 901px) {
-  .run[open] summary {
+  .run[open] > summary {
     position: sticky;
     top: var(--nav-height);
     z-index: 2;
@@ -1166,12 +1250,12 @@ h4 {
 }
 @media (max-width: 900px) {
   /* Result and date on top, then the Nightlord and rating, then the party. */
-  .run summary {
+  .run > summary {
     grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-areas: 'result deaths when open' 'target target rating rating' 'party party party party';
     gap: 0.4rem 1rem;
   }
-  .run summary::after {
+  .run > summary::after {
     grid-area: open;
   }
   .result {
@@ -1267,6 +1351,15 @@ h4 {
   }
   .footprints {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .builds summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .builds summary > :is(.with-icon, .relic-icons) {
+    grid-column: 1 / -1;
+  }
+  .builds summary > .num {
+    text-align: left;
   }
   .replay-map {
     display: contents;

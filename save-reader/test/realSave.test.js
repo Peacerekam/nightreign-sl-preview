@@ -85,3 +85,12 @@ test('current streaks match the victories at the end of the log', { skip: path ?
   // Pinned runs from long ago leave gaps, so the log can only show a streak at least this long.
   assert.ok(lastWins(runs.filter((run) => !run.deepOfNight)) >= Math.min(1, lifetime.currentStreak));
 });
+
+test('every relic and its effects have a name', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
+  const { runs } = await readProfile(await readFile(path));
+  for (const { number, players } of runs) {
+    for (const { name, effects, curses } of players.flatMap(({ relics }) => relics ?? [])) {
+      assert.doesNotMatch([name, ...effects, ...curses].join(), /#\d/, `run ${number}`);
+    }
+  }
+});

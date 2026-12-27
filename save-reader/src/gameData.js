@@ -83,6 +83,13 @@ export const nightlord = (id) =>
 /** The map's variants. Everything but Limveld itself is a Shifting Earth event. */
 export const MAP_NAMES = ['Limveld', 'Mountaintop', 'The Crater', 'Rotted Woods', 'The Great Hollow', 'Noklateo, the Shrouded City'];
 
+/** A relic as somebody wore it. Most have effects of their own, so the name alone does not say which one it is. */
+export function relic({ id, effectIds, curseIds }) {
+  const [name, icon] = names.relics[id] ?? [`Relic #${id}`, null];
+  const describe = (effect) => names.effects[effect] ?? `Effect #${effect}`;
+  return { key: [id, ...effectIds, ...curseIds].join('-'), name, icon, effects: effectIds.map(describe), curses: curseIds.map(describe) };
+}
+
 export const mapName = (id) => MAP_NAMES[id] ?? `Map #${id}`;
 
 /** Nightlords that have no Everdark version. */

@@ -27,8 +27,8 @@ function Nemesis({ nemesis, chances, avenged, medianRevengeMs, fastestRevenge, o
         <>
           <p className="nemesis-name">{nemesis.name}</p>
           <p>
-            Killed you {number(nemesis.deaths)} times. Your party felled it {number(nemesis.felled)}{' '}
-            {nemesis.felled === 1 ? 'time' : 'times'}.
+            Killed you {number(nemesis.deaths)} times. Your party{' '}
+            {nemesis.felled === 0 ? 'never felled it' : `felled it ${plural(nemesis.felled, 'time')}`}.
           </p>
           {isOneBadRun && (
             <p className="muted">

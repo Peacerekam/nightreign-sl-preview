@@ -2,9 +2,10 @@ import { deathsIn, MAP_NAMES } from '@nightreign-hub/save-reader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { countPasses, paintPasses } from '../footprints.js';
 import { date, number, plural } from '../format.js';
+import { useWidth } from '../useWidth.js';
 import EventMark, { EventMarkIcon } from './EventMark.jsx';
 import { gamePicture } from './GameIcon.jsx';
-import { VIEW } from './RouteMap.jsx';
+import { boostFor, VIEW } from './RouteMap.jsx';
 
 const VIEW_BOX = `${VIEW.x} ${VIEW.y} ${VIEW.size} ${VIEW.size}`;
 
@@ -22,6 +23,7 @@ export default function Footprints({ runs, onOpenRun }) {
   }, [runs]);
   const [chosen, setChosen] = useState(maps[0].id);
   const [withDeaths, setWithDeaths] = useState(true);
+  const [frame, width] = useWidth();
   const map = maps.find(({ id }) => id === chosen);
 
   return (
@@ -32,7 +34,7 @@ export default function Footprints({ runs, onOpenRun }) {
         its own picture.
       </p>
       <div className="footprints">
-        <div className="footprints-map">
+        <div className="footprints-map" ref={frame}>
           <svg viewBox={VIEW_BOX} aria-hidden="true">
             <image href={gamePicture(`maps/${map.id}`)} width="1536" height="1536" />
           </svg>
@@ -47,7 +49,7 @@ export default function Footprints({ runs, onOpenRun }) {
                 <g
                   key={i}
                   className="map-event"
-                  transform={`translate(${death.x} ${death.y}) scale(1.5)`}
+                  transform={`translate(${death.x} ${death.y}) scale(${1.5 * boostFor(width)})`}
                   onClick={() => onOpenRun(death.run)}
                 >
                   <title>{death.label}</title>
