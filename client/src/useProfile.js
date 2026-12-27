@@ -8,14 +8,16 @@ import {
   SaveFormatError,
 } from '@nightreign-hub/save-reader';
 import { useEffect, useState } from 'react';
+import demoUrl from './demo.bin?url';
 import { localDate } from './format.js';
 import { convertOldSave, forget, keep, loadKept } from './keptHistories.js';
 
 const EMPTY = {
   starting: false,
-  busy: false,
+  /** What is being opened: 'save', 'demo' or nothing. */
+  busy: null,
   error: null,
-  /** The history on screen, as { id?, openedAt, history }. Without an ID the browser would not store it. */
+  /** The history on screen, as { id?, openedAt, history, isDemo? }. Without an ID the browser would not store it. */
   record: null,
   profile: null,
   /** Other characters kept in this browser: [{ id, name }]. */
@@ -46,9 +48,9 @@ export function useProfile() {
 
   async function open(files) {
     if (files.length === 0) return;
-    update({ busy: true, error: null });
+    update({ busy: 'save', error: null });
     // Storage may not work at all. Then what is on screen is all there is to add to.
-    const kept = await loadKept().catch(() => (state.record ? [state.record] : []));
+    const kept = await loadKept().catch(() => (state.record && !state.record.isDemo ? [state.record] : []));
     let latest = null;
     const [problems, touched, news] = [[], new Set(), { files: 0, added: 0, isNew: false }];
     for (const file of files) {
@@ -70,7 +72,7 @@ export function useProfile() {
       }
     }
     const shown = latest ?? [...touched].at(-1);
-    if (!shown) return update({ busy: false, error: problems.join(' ') });
+    if (!shown) return update({ busy: null, error: problems.join(' ') });
 
     try {
       const profile = await describeHistory(shown.history);
@@ -82,7 +84,22 @@ export function useProfile() {
       replace({ record: shown, profile, others: await nameOthers(kept, shown), news, error: problems.join(' ') || null });
       window.scrollTo(0, 0);
     } catch (error) {
-      update({ busy: false, error: describe(error) });
+      update({ busy: null, error: describe(error) });
+    }
+  }
+
+  /** Shows the demo without storing it, so it never mixes with the visitor's own expeditions. */
+  async function openDemo() {
+    update({ busy: 'demo', error: null });
+    try {
+      const response = await fetch(demoUrl);
+      if (!response.ok) throw new Error(`The demo answered ${response.status}`);
+      const history = await readHistory(await response.arrayBuffer());
+      replace({ record: { history, isDemo: true }, profile: await describeHistory(history) });
+      window.scrollTo(0, 0);
+    } catch (error) {
+      console.error(error);
+      update({ busy: null, error: 'The demo did not load. Check your connection and try again.' });
     }
   }
 
@@ -122,7 +139,7 @@ export function useProfile() {
     }
   }
 
-  return { ...state, open, show, remove, saveBackup };
+  return { ...state, open, openDemo, show, remove, saveBackup };
 }
 
 /** What the last visit left on screen, as far as this browser still has it. */

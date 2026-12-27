@@ -8,18 +8,18 @@ import { inflate } from './inflate.js';
  * they were verified are in docs/save-format.md.
  */
 const SLOT = { first: 0x14, size: 0x8c04, count: 100 };
-const CIRCLE_SIZE = 22;
-const MARKER_SIZE = 12;
-const MARKER_ICON_SIZE = 10;
-const ROUTE_POINT_SIZE = 8;
-const EVENT_SIZE = 25;
-const PLAYERS = 3;
+export const CIRCLE_SIZE = 22;
+export const MARKER_SIZE = 12;
+export const MARKER_ICON_SIZE = 10;
+export const ROUTE_POINT_SIZE = 8;
+export const EVENT_SIZE = 25;
+export const PLAYERS = 3;
 /** Files from before this version, from the game's first months, end with something else. */
-const FIRST_VERSION_WITH_RELICS = 9;
-const WEAPON_SIZE = 80;
-const PLAYER_NAME_SIZE = 42;
-const RELICS = 6;
-const RELIC_SIZE = 28;
+export const FIRST_VERSION_WITH_RELICS = 9;
+export const WEAPON_SIZE = 80;
+export const PLAYER_NAME_SIZE = 42;
+export const RELICS = 6;
+export const RELIC_SIZE = 28;
 /** Relic IDs carry a flag in their top bit. */
 const RELIC_ID_MASK = 0x7fffffff;
 const NONE = 0xffffffff;
@@ -50,7 +50,7 @@ export async function extractDetails(entry) {
 
 export const parseDetail = async (file) => readDetail(await decompress(file));
 
-async function decompress(dcx) {
+export async function decompress(dcx) {
   const sizes = dcx.indexOf(asciiBytes('DCS\0'));
   const data = dcx.indexOf(asciiBytes('DCA\0'));
   if (dcx.ascii(0, 4) !== 'DCX\0' || sizes === -1 || data === -1) {

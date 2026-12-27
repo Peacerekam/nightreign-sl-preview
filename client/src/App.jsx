@@ -6,7 +6,9 @@ import { plural } from './format.js';
 import { useProfile } from './useProfile.js';
 
 export default function App() {
-  const { starting, profile, record, others, news, changes, busy, error, open, show, remove, saveBackup } = useProfile();
+  const { starting, profile, record, others, news, changes, busy, error, open, openDemo, show, remove, saveBackup } =
+    useProfile();
+  const isDemo = Boolean(record?.isDemo);
 
   // The page has become a different one, so let screen readers and the keyboard start at its heading.
   useEffect(() => {
@@ -22,8 +24,8 @@ export default function App() {
       <header className="topbar">
         <span className="brand">Nightreign Hub</span>
         {profile && (
-          <FilePicker className="button" onFiles={open} disabled={busy}>
-            {busy ? 'Reading…' : 'Open another save'}
+          <FilePicker className="button" onFiles={open} disabled={Boolean(busy)}>
+            {busy ? 'Reading…' : isDemo ? 'Open your save' : 'Open another save'}
           </FilePicker>
         )}
       </header>
@@ -34,13 +36,13 @@ export default function App() {
           </p>
         )}
         {profile ? (
-          <Profile key={changes} profile={profile} news={describeNews(news, profile)} />
+          <Profile key={changes} profile={profile} news={isDemo ? <DemoNotice onClose={remove} /> : describeNews(news, profile)} />
         ) : (
-          <Welcome busy={busy} error={error} onFiles={open} />
+          <Welcome busy={busy} error={error} onFiles={open} onDemo={openDemo} />
         )}
       </main>
       <footer>
-        {profile && (
+        {profile && !isDemo && (
           <Keeping
             profile={profile}
             isKept={record.id !== undefined}
@@ -55,6 +57,17 @@ export default function App() {
           RING NIGHTREIGN belong to them.
         </p>
       </footer>
+    </>
+  );
+}
+
+function DemoNotice({ onClose }) {
+  return (
+    <>
+      This is a demo: one player’s real expeditions, with everyone’s names replaced. None of it is kept in this browser.{' '}
+      <button type="button" className="link" onClick={onClose}>
+        Close the demo
+      </button>
     </>
   );
 }

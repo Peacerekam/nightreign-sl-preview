@@ -3,7 +3,7 @@ import FilePicker from './FilePicker.jsx';
 
 const SAVE_FOLDER = '%APPDATA%\\Nightreign';
 
-export default function Welcome({ busy, error, onFiles }) {
+export default function Welcome({ busy, error, onFiles, onDemo }) {
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -32,7 +32,7 @@ export default function Welcome({ busy, error, onFiles }) {
       <FilePicker
         className={`dropzone${dragging ? ' is-dragging' : ''}`}
         onFiles={onFiles}
-        disabled={busy}
+        disabled={Boolean(busy)}
         onDragOver={(event) => {
           event.preventDefault();
           setDragging(true);
@@ -44,16 +44,23 @@ export default function Welcome({ busy, error, onFiles }) {
           if (!busy) onFiles([...event.dataTransfer.files]);
         }}
       >
-        <strong>{busy ? 'Reading your save…' : 'Choose NR0000.sl2'}</strong>
+        <strong>{busy === 'save' ? 'Reading your save…' : 'Choose NR0000.sl2'}</strong>
         <span className="mouse-only">or drop it here</span>
       </FilePicker>
+
+      <p className="demo-offer">
+        No save on this device?
+        <button type="button" className="button" onClick={onDemo} disabled={Boolean(busy)}>
+          {busy === 'demo' ? 'Opening the demo…' : 'Try the demo'}
+        </button>
+      </p>
 
       <p role="alert" className="error">
         {error}
       </p>
 
       <p className="hint">
-        On PC it is in a numbered folder inside <code>{SAVE_FOLDER}</code>{' '}
+        On PC the save is in a numbered folder inside <code>{SAVE_FOLDER}</code>{' '}
         <button type="button" className="link mouse-only" onClick={copyFolder}>
           {copied ? 'Copied' : 'Copy path'}
         </button>

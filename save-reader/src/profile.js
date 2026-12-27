@@ -8,7 +8,7 @@ import { extractDetails, parseDetail } from './details.js';
  */
 
 /** Entry 0: the character. Offsets are relative to the character's name. */
-const CHARACTER = {
+export const CHARACTER = {
   rating: 0x104,
   runs: 0xdbb5,
   wins: 0xdbb9,
@@ -21,18 +21,18 @@ const CHARACTER = {
   heroTable: 0x2a77d,
   nightlordTable: 0x2b939,
 };
-const TABLE = { headerSize: 12, capacity: 1024, rowSize: 12, maxRows: 64 };
+export const TABLE = { headerSize: 12, capacity: 1024, rowSize: 12, maxRows: 64 };
 /** From the name to the end of the last table: everything we read about the character. */
-const CHARACTER_SIZE = CHARACTER.nightlordTable + TABLE.headerSize + TABLE.maxRows * TABLE.rowSize;
+export const CHARACTER_SIZE = CHARACTER.nightlordTable + TABLE.headerSize + TABLE.maxRows * TABLE.rowSize;
 
 /** Entry 10: the menu profile, with the character name and the expedition log. */
 const MENU = { entry: 10, steamId: 0x08, name: 0x1962 };
-const NAME_BYTES = 0x22;
+export const NAME_BYTES = 0x22;
 const CHARACTER_ENTRY = 0;
 const DETAILS_ENTRY = 12;
 
-const LOG = { magic: 'RSCL', firstRecord: 0x1c, recordSize: 0x750, records: 100 };
-const RECORD = {
+export const LOG = { magic: 'RSCL', firstRecord: 0x1c, recordSize: 0x750, records: 100 };
+export const RECORD = {
   number: 0x04,
   startedAt: 0x08,
   durationMs: 0x10,
@@ -50,7 +50,7 @@ const RECORD = {
   depthAfter: 0x74c,
   ratingAfter: 0x74d,
 };
-const PLAYER = {
+export const PLAYER = {
   size: 0x250,
   count: 3,
   seat: 0x00,
@@ -62,10 +62,10 @@ const PLAYER = {
   weapons: 0x48,
   talismans: 0x228,
 };
-const WEAPON = { size: 0x50, count: 6, quality: 0x1e };
+export const WEAPON = { size: 0x50, count: 6, quality: 0x1e };
 /** The red armaments of Deep of Night. 2 means an ordinary armament with a demerit. */
 const QUALITY_RED = 3;
-const TALISMANS = 2;
+export const TALISMANS = 2;
 /** What an empty slot holds: nothing, zero, or bare hands. */
 const EMPTY_SLOTS = [0xffffffff, 0, 110_000];
 /** Talisman IDs carry the game's "accessory" category in their top bits. */

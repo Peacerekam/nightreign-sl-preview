@@ -6,6 +6,7 @@
   "exports": "./src/index.js",
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "inspect": "node src/inspect.js"
+    "inspect": "node src/inspect.js",
+    "make-demo": "node src/makeDemo.js"
   }
 }

@@ -31,6 +31,7 @@ Then open <http://127.0.0.1:5173> and choose `NR0000.sl2` from `%APPDATA%\Nightr
 | `npm run deploy` | Tests, builds and publishes to GitHub Pages (the `gh-pages` branch) |
 | `npm test` | Runs the tests against generated saves |
 | `npm run extract-assets -- "D:\...\ELDEN RING NIGHTREIGN\Game"` | Takes icons, maps and names from your own copy of the game |
+| `npm run make-demo -- "C:\path\to\NR0000.sl2"` | Makes the demo the site offers (`client/src/demo.bin`) from a save, without names and Steam IDs |
 | `npm run inspect -- "C:\path\to\NR0000.sl2"` | Prints the profile as JSON |
 
 ### Icons and maps
@@ -63,6 +64,7 @@ save-reader/src/profile.js     entries   -> plain data
 save-reader/src/details.js     entry 12  -> route, circles, markers and events of each run
 save-reader/src/gameData.js    IDs       -> names and icon numbers
 save-reader/src/timeline.js    events    -> readable timeline
+save-reader/src/anonymize.js   history   -> the demo: only the fields the site reads, names replaced
 save-reader/src/stats.js       plain data -> the profile the site shows
 client/src                     React (Vite)
 client/src/savedGame.js        keeps the opened save in the browser (IndexedDB)

@@ -315,6 +315,12 @@ footer {
   opacity: 0;
   pointer-events: none;
 }
+.demo-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
 .error:empty {
   display: none;
 }

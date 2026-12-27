@@ -17,6 +17,7 @@
     "preview": "npm run preview -w client",
     "test": "npm test -w save-reader -w client",
     "inspect": "npm run --silent inspect -w save-reader --",
+    "make-demo": "npm run --silent make-demo -w save-reader --",
     "extract-assets": "npm run --silent extract -w tools/game-assets --",
     "predeploy": "npm test && npm run build",
     "deploy": "node tools/publish.mjs"
