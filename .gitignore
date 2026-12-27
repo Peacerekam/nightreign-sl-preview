@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+
+# Save files hold Steam IDs and other players' names - never commit them
+*.sl2
+*.sl2.bak
+/saves/
+
+# Artwork taken from the game by `npm run extract-assets`
+/client/public/game/
