@@ -70,5 +70,7 @@ test('a run without a detail file still loads', async () => {
 
 test('refuses detail files that are damaged or inflate to something huge', async () => {
   await assert.rejects(detailsOf({ raw: Buffer.alloc(8 * 1024 * 1024) }), SaveFormatError);
-  await assert.rejects(detailsOf({ raw: Buffer.alloc(12) }), SaveFormatError);
+  const cutShort = Buffer.alloc(12);
+  cutShort.writeUInt32LE(7, 4); // The run it belongs to.
+  await assert.rejects(detailsOf({ raw: cutShort }), SaveFormatError);
 });

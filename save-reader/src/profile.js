@@ -1,6 +1,6 @@
-import { asciiBytes, utf16Bytes } from './bytes.js';
+import { asciiBytes, Bytes, utf16Bytes } from './bytes.js';
 import { EXPECTED_ENTRIES, SaveFormatError, openSave } from './container.js';
-import { parseDetails } from './details.js';
+import { extractDetails, parseDetail } from './details.js';
 
 /*
  * Field offsets inside the decrypted entries. How each one was worked out and
@@ -22,9 +22,11 @@ const CHARACTER = {
   nightlordTable: 0x2b939,
 };
 const TABLE = { headerSize: 12, capacity: 1024, rowSize: 12, maxRows: 64 };
+/** From the name to the end of the last table: everything we read about the character. */
+const CHARACTER_SIZE = CHARACTER.nightlordTable + TABLE.headerSize + TABLE.maxRows * TABLE.rowSize;
 
 /** Entry 10: the menu profile, with the character name and the expedition log. */
-const MENU = { entry: 10, name: 0x1962 };
+const MENU = { entry: 10, steamId: 0x08, name: 0x1962 };
 const NAME_BYTES = 0x22;
 const CHARACTER_ENTRY = 0;
 const DETAILS_ENTRY = 12;
@@ -75,25 +77,65 @@ const ENDINGS = ['day1', 'night1', 'day2', 'night2', 'nightlord'];
 const FILETIME_UNIX_EPOCH = 116444736000000000n;
 
 /**
- * Turns the bytes of an NR0000.sl2 file into plain data.
+ * Takes out of an NR0000.sl2 file only what this project reads, still in the
+ * game's own format: { owner, character, runs: [{ record, detail }] }. That is
+ * a few MB less than the file, and can be parsed again whenever the parser
+ * learns to read more. `detail` is null when the game has none for a run.
  * Throws SaveFormatError when the file is not a readable Nightreign save.
  */
-export async function parseSave(file) {
+export async function extractHistory(file) {
   const save = openSave(file);
   if (save.count !== EXPECTED_ENTRIES) {
     throw new SaveFormatError(
       'This looks like a save from another FromSoftware game. Nightreign’s is called NR0000.sl2.',
     );
   }
-  try {
+  return explainingRangeErrors(async () => {
     const [character, menu, detailsEntry] = await Promise.all(
       [CHARACTER_ENTRY, MENU.entry, DETAILS_ENTRY].map((entry) => save.read(entry)),
     );
     const name = menu.text(MENU.name, NAME_BYTES);
     if (!name) throw new SaveFormatError('This save has no character in it yet.');
-    const details = await parseDetails(detailsEntry);
-    const runs = readExpeditionLog(menu).map((run) => ({ ...run, details: details.get(run.number) ?? null }));
-    return { name, ...readCharacter(character, name), runs };
+    const details = await extractDetails(detailsEntry);
+    return {
+      owner: menu.u64(MENU.steamId).toString(),
+      // Copies, because these are slices that would keep the whole decrypted entry in memory.
+      character: findCharacter(character, name).array.slice(),
+      runs: extractRecords(menu).map((record) => ({
+        record: record.array.slice(),
+        detail: details.get(record.u32(RECORD.number))?.array.slice() ?? null,
+      })),
+    };
+  });
+}
+
+/** Turns what extractHistory returned, or several of those merged, into plain data. */
+export async function parseHistory({ character, runs }) {
+  return explainingRangeErrors(async () => ({
+    ...readCharacter(new Bytes(character)),
+    runs: await Promise.all(
+      runs.map(async ({ record, detail }) => ({
+        ...readRun(new Bytes(record)),
+        details: detail && (await parseDetail(new Bytes(detail))),
+      })),
+    ),
+  }));
+}
+
+/** A whole file at once. */
+export const parseSave = async (file) => parseHistory(await extractHistory(file));
+
+/** What tells one run from another, without parsing the rest. */
+export function identifyRun({ record }) {
+  const bytes = new Bytes(record);
+  return { number: bytes.u32(RECORD.number), startedAt: readLocalTime(bytes, RECORD.startedAt) };
+}
+
+export const countLifetimeRuns = ({ character }) => new Bytes(character).u32(CHARACTER.runs);
+
+async function explainingRangeErrors(read) {
+  try {
+    return await read();
   } catch (error) {
     // Reading past the end of an entry means the layout is not the one we know.
     if (error instanceof RangeError) {
@@ -108,35 +150,40 @@ export async function parseSave(file) {
  * find the name first, then confirm we have the right spot by checking that the
  * two per-ID tables are where they should be.
  */
-function readCharacter(character, name) {
+function findCharacter(entry, name) {
   const needle = utf16Bytes(`${name}\0`);
-  for (let at = character.indexOf(needle); at !== -1; at = character.indexOf(needle, at + 1)) {
-    const heroes = readTable(character, at + CHARACTER.heroTable);
-    const nightlords = readTable(character, at + CHARACTER.nightlordTable);
-    if (heroes && nightlords) {
-      const u32 = (offset) => character.u32(at + offset);
-      return {
-        lifetime: {
-          runs: u32(CHARACTER.runs),
-          wins: u32(CHARACTER.wins),
-          currentStreak: u32(CHARACTER.currentStreak),
-          bestStreak: u32(CHARACTER.bestStreak),
-          heroes: heroes.map(({ id, a, b }) => ({ id, runs: a, wins: b })),
-          nightlords: nightlords.map(({ id, a, b }) => ({ id, wins: a, everdarkWins: b })),
-        },
-        deepOfNight: {
-          rating: u32(CHARACTER.rating),
-          peakRating: u32(CHARACTER.peakRating),
-          peakDepth: u32(CHARACTER.peakDepth),
-          currentStreak: u32(CHARACTER.deepCurrentStreak),
-          bestStreak: u32(CHARACTER.deepBestStreak),
-        },
-      };
-    }
+  for (let at = entry.indexOf(needle); at !== -1; at = entry.indexOf(needle, at + 1)) {
+    const character = entry.slice(at, at + CHARACTER_SIZE);
+    if (readTable(character, CHARACTER.heroTable) && readTable(character, CHARACTER.nightlordTable)) return character;
   }
   throw new SaveFormatError(
     'Found the character but not their statistics. The game may have been updated since this was written.',
   );
+}
+
+function readCharacter(character) {
+  const u32 = (offset) => character.u32(offset);
+  const heroes = readTable(character, CHARACTER.heroTable);
+  const nightlords = readTable(character, CHARACTER.nightlordTable);
+  if (!heroes || !nightlords) throw new SaveFormatError('The character’s statistics are damaged.');
+  return {
+    name: character.text(0, NAME_BYTES),
+    lifetime: {
+      runs: u32(CHARACTER.runs),
+      wins: u32(CHARACTER.wins),
+      currentStreak: u32(CHARACTER.currentStreak),
+      bestStreak: u32(CHARACTER.bestStreak),
+      heroes: heroes.map(({ id, a, b }) => ({ id, runs: a, wins: b })),
+      nightlords: nightlords.map(({ id, a, b }) => ({ id, wins: a, everdarkWins: b })),
+    },
+    deepOfNight: {
+      rating: u32(CHARACTER.rating),
+      peakRating: u32(CHARACTER.peakRating),
+      peakDepth: u32(CHARACTER.peakDepth),
+      currentStreak: u32(CHARACTER.deepCurrentStreak),
+      bestStreak: u32(CHARACTER.deepBestStreak),
+    },
+  };
 }
 
 /** [u32 tag][u32 capacity = 1024][u32 rows] then rows of [u8 id + 3 other bytes][u32][u32]. */
@@ -151,18 +198,18 @@ function readTable(buffer, at) {
 }
 
 /** The in-game "result history": a ring buffer of the last 100 expeditions, returned oldest first. */
-function readExpeditionLog(menu) {
+function extractRecords(menu) {
   const log = menu.indexOf(asciiBytes(LOG.magic));
   if (log === -1) throw new SaveFormatError('This save has no expedition history.');
-  const runs = [];
+  const records = [];
   for (let i = 0; i < LOG.records; i += 1) {
     const at = log + LOG.firstRecord + i * LOG.recordSize;
     if (at + LOG.recordSize > menu.length) break;
     const record = menu.slice(at, at + LOG.recordSize);
     // Slots that were never used have run number 0.
-    if (record.u32(RECORD.number) !== 0) runs.push(readRun(record));
+    if (record.u32(RECORD.number) !== 0) records.push(record);
   }
-  return runs.sort((a, b) => a.number - b.number);
+  return records.sort((a, b) => a.u32(RECORD.number) - b.u32(RECORD.number));
 }
 
 function readRun(record) {

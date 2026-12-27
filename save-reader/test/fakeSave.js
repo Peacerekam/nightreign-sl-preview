@@ -9,10 +9,10 @@ import { deflateSync } from 'node:zlib';
 const KEY = Buffer.from('18F6326605BD178A5524523AC0A0C609', 'hex');
 const FILETIME_UNIX_EPOCH = 116444736000000000n;
 
-export function fakeSave({ name = 'Tarnished', namePosition = 0x4000, character = {}, runs = [] } = {}) {
+export function fakeSave({ steamId = 1n, name = 'Tarnished', namePosition = 0x4000, character = {}, runs = [] } = {}) {
   const entries = Array.from({ length: 14 }, () => Buffer.alloc(0x40));
   entries[0] = characterEntry({ name, namePosition, ...character });
-  entries[10] = menuEntry(name, runs);
+  entries[10] = menuEntry(steamId, name, runs);
   entries[12] = detailsEntry(runs);
   return pack(entries);
 }
@@ -75,9 +75,10 @@ function characterEntry({
   return entry;
 }
 
-function menuEntry(name, runs) {
+function menuEntry(steamId, name, runs) {
   const log = 0x548c;
   const entry = Buffer.alloc(log + 0x1c + 100 * 0x750 + 0x100);
+  entry.writeBigUInt64LE(steamId, 0x08);
   entry.write(`${name}\0`, 0x1962, 'utf16le');
   entry.write('RSCL', log, 'latin1');
   runs.forEach((run, slot) => {

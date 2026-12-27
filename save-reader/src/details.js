@@ -1,5 +1,6 @@
 import { asciiBytes, Bytes } from './bytes.js';
 import { SaveFormatError } from './container.js';
+import { inflate } from './inflate.js';
 
 /*
  * Entry 12 holds one compressed file per logged expedition: the Night's circles,
@@ -23,8 +24,8 @@ const MARKER_CHANGED = 2;
 /** What the number attached to an event refers to. */
 const SUBJECTS = { 1: 'enemy', 3: 'weapon', 5: 'player' };
 
-/** Returns a Map of run number to details. */
-export async function parseDetails(entry) {
+/** Returns a Map of run number to that run's detail file, still compressed. */
+export async function extractDetails(entry) {
   if (entry.ascii(4, 4) !== 'RSLT') throw new SaveFormatError('This save has no expedition details.');
   const files = [];
   for (let i = 0; i < SLOT.count; i += 1) {
@@ -32,10 +33,13 @@ export async function parseDetails(entry) {
     if (at + 4 > entry.length) break;
     const size = entry.u32(at);
     if (size === 0 || size > SLOT.size) continue; // Never used.
-    files.push(decompress(entry.slice(at + 4, at + 4 + size)));
+    files.push(entry.slice(at + 4, at + 4 + size));
   }
-  return new Map((await Promise.all(files)).map((file) => [file.u32(4), readDetail(file)]));
+  // Which run a file belongs to is only written inside it.
+  return new Map(await Promise.all(files.map(async (file) => [(await decompress(file)).u32(4), file])));
 }
+
+export const parseDetail = async (file) => readDetail(await decompress(file));
 
 async function decompress(dcx) {
   const sizes = dcx.indexOf(asciiBytes('DCS\0'));
@@ -45,31 +49,10 @@ async function decompress(dcx) {
   }
   const packedSize = dcx.u32BigEndian(sizes + 8);
   try {
-    return await inflate(dcx.slice(data + 8, data + 8 + packedSize));
+    return new Bytes(await inflate(dcx.slice(data + 8, data + 8 + packedSize).array, 'deflate', MAX_DETAIL_SIZE));
   } catch {
     throw new SaveFormatError('The expedition details are damaged.');
   }
-}
-
-async function inflate({ array }) {
-  const reader = new Blob([array]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
-  const chunks = [];
-  let size = 0;
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    size += next.value.length;
-    if (size > MAX_DETAIL_SIZE) {
-      await reader.cancel();
-      throw new RangeError('Too much data');
-    }
-    chunks.push(next.value);
-  }
-  const output = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    output.set(chunk, at);
-    at += chunk.length;
-  }
-  return new Bytes(output);
 }
 
 function readDetail(file) {

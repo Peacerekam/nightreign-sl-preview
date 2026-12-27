@@ -19,7 +19,7 @@ import {
   Weapons,
 } from './Tallies.jsx';
 
-export default function Profile({ profile, savedOn }) {
+export default function Profile({ profile, news }) {
   const { name, lifetime, deepOfNight, recorded, runs } = profile;
   const [filters, setFilters] = useState(NO_FILTERS);
   // The expedition some other part of the page asked for, until the list has brought it up.
@@ -47,7 +47,7 @@ export default function Profile({ profile, savedOn }) {
     hasRuns && ['habits', 'Habits'],
   ].filter(Boolean);
 
-  if (lifetime.runs === 0 && !hasRuns) return <NewCharacter name={name} savedOn={savedOn} />;
+  if (lifetime.runs === 0 && !hasRuns) return <NewCharacter name={name} />;
 
   return (
     <>
@@ -61,9 +61,14 @@ export default function Profile({ profile, savedOn }) {
               {plural(lifetime.runs, 'expedition')} and {plural(lifetime.wins, 'victory', 'victories')} in all
               {main?.runs > 0 && `, most often as ${main.name}`}
             </p>
-            <p className="muted">Save from {savedOn}</p>
+            {recorded.to && <p className="muted">Latest expedition: {date(recorded.to)}</p>}
           </div>
         </div>
+        {news && (
+          <p role="status" className="notice">
+            {news}
+          </p>
+        )}
 
         {deepOfNight && <DeepOfNight standing={deepOfNight} onOpenRun={openRun} />}
         <Headlines lifetime={lifetime} recorded={recorded} onOpenRun={openRun} onShowNightlord={showNightlord} />
@@ -75,7 +80,7 @@ export default function Profile({ profile, savedOn }) {
         {hasRuns && (
           <section id="habits" className="habits">
             <h2>Habits</h2>
-            <p className="muted">From the {plural(recorded.runs, 'expedition')} your save still remembers.</p>
+            <p className="muted">From the {plural(recorded.runs, 'expedition')} kept here.</p>
             <div className="columns">
               <PartyAverages perRun={recorded.perRun} survival={recorded.survival} />
               <Weapons weapons={recorded.weapons} types={recorded.weaponTypes} />
@@ -94,13 +99,12 @@ export default function Profile({ profile, savedOn }) {
   );
 }
 
-function NewCharacter({ name, savedOn }) {
+function NewCharacter({ name }) {
   return (
     <div className="profile">
       <div className="identity">
         <div>
           <h1 tabIndex={-1}>{name}</h1>
-          <p className="muted">Save from {savedOn}</p>
         </div>
       </div>
       <section className="panel">
@@ -115,7 +119,6 @@ function NewCharacter({ name, savedOn }) {
 
 function Headlines({ lifetime, recorded, onOpenRun, onShowNightlord }) {
   const { times, toughest, easiest, longestLosingStreak: slump, survival } = recorded;
-  const recent = recorded.runs - recorded.olderPinned;
   return (
     <section aria-label="Overview">
       <dl className="stats">
@@ -159,13 +162,8 @@ function Headlines({ lifetime, recorded, onOpenRun, onShowNightlord }) {
       </dl>
       {recorded.runs > 0 && (
         <p className="muted footnote">
-          The game only remembers your last 100 expeditions in detail. Everything not marked lifetime comes from the{' '}
-          {number(recorded.runs)} in this save
-          {recorded.olderPinned > 0 &&
-            `: the latest ${number(recent)}, plus ${number(recorded.olderPinned)} older ${
-              recorded.olderPinned === 1 ? 'one' : 'ones'
-            } kept because they are pinned`}
-          .
+          Everything not marked lifetime comes from the {plural(recorded.runs, 'expedition')} kept here. The game
+          only remembers your last 100, so open your save here now and then to keep the next ones too.
         </p>
       )}
     </section>

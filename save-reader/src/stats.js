@@ -139,7 +139,6 @@ function describeRecorded(runs) {
     ...tally(runs),
     from: runs[0]?.startedAt ?? null,
     to: runs.at(-1)?.startedAt ?? null,
-    olderPinned: countOldPinned(runs),
     nightlords: nightlords.toSorted(hardestFirst),
     ...compareMatchups(proven),
     longestLosingStreak: longestStreak(runs, false),
@@ -211,12 +210,6 @@ function longestStreak(runs, won) {
     if (current.length > best.length) best = current;
   }
   return { length: best.length, from: best[0]?.startedAt ?? null, to: best.at(-1)?.startedAt ?? null };
-}
-
-/** Pinned runs outlive the ring buffer, so a few can be far older than the rest. */
-function countOldPinned(runs) {
-  const firstRecent = runs.findLastIndex((run, i) => i > 0 && run.number !== runs[i - 1].number + 1);
-  return Math.max(0, firstRecent);
 }
 
 function pickRun(runs, compare) {

@@ -81,7 +81,6 @@ test('a losing streak cannot jump the gap left by old pinned runs', async () => 
     { number: 93, won: false },
   ]);
   assert.equal(recorded.longestLosingStreak.length, 2);
-  assert.equal(recorded.olderPinned, 1);
 });
 
 test('Everdark odds leave out Nightlords that have no Everdark version', async () => {

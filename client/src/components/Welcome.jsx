@@ -3,7 +3,7 @@ import FilePicker from './FilePicker.jsx';
 
 const SAVE_FOLDER = '%APPDATA%\\Nightreign';
 
-export default function Welcome({ busy, error, onFile }) {
+export default function Welcome({ busy, error, onFiles }) {
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -31,7 +31,7 @@ export default function Welcome({ busy, error, onFile }) {
 
       <FilePicker
         className={`dropzone${dragging ? ' is-dragging' : ''}`}
-        onFile={onFile}
+        onFiles={onFiles}
         disabled={busy}
         onDragOver={(event) => {
           event.preventDefault();
@@ -41,7 +41,7 @@ export default function Welcome({ busy, error, onFile }) {
         onDrop={(event) => {
           event.preventDefault();
           setDragging(false);
-          if (!busy) onFile(event.dataTransfer.files[0]);
+          if (!busy) onFiles([...event.dataTransfer.files]);
         }}
       >
         <strong>{busy ? 'Reading your save…' : 'Choose NR0000.sl2'}</strong>
@@ -59,8 +59,12 @@ export default function Welcome({ busy, error, onFile }) {
         </button>
       </p>
       <p className="hint">
-        Your save never leaves this device. This browser reads it, without changing it, and keeps a copy so your
-        profile is here next time. You can remove that copy whenever you like.
+        The game forgets all but your last 100 expeditions. This page keeps every one it has seen, so open your save
+        here now and then. Have older copies of it? Choose them all at once.
+      </p>
+      <p className="hint">
+        Nothing leaves this device. Your browser reads the save without changing it, and you can remove what it keeps
+        whenever you like.
       </p>
     </section>
   );

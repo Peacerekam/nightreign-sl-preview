@@ -3,8 +3,12 @@
 See your Elden Ring: Nightreign expedition history, Deep of Night standing and favourite Nightfarers,
 read straight from your own PC save file.
 
-It is a static site: the browser reads the save itself and keeps a copy for the next visit. Nothing is
-uploaded anywhere.
+It is a static site: the browser reads the save itself. Nothing is uploaded anywhere.
+
+The game forgets all but the last 100 expeditions. The site keeps every one it has seen in the browser
+(IndexedDB) and adds to them whenever a save is opened, in any order, several at once if need be. "Save a
+backup" puts them all in one file, which opens like a save. Backups contain the player's Steam ID and
+their companions' names.
 
 **Live site: <https://peacerekam.github.io/nightreign-sl-preview/>**
 

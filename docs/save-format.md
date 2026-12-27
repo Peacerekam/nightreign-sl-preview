@@ -124,6 +124,13 @@ and 1430 for the Crater's upgrade to legendary.
 - **Concealment (events 11350 and 11360):** counting +100 for each, the published rating rules give
   the exact rating change of all 107 Deep of Night victories.
 
+## Putting saves together
+
+Two saves of one character agree on the Steam ID, and on the start time of every run number they
+share. Run numbers and start times rise together. Four saves of one player (203 to 312 lifetime
+expeditions) hold 209 different runs with no gap from 113 to 316; all 191 copies of runs that appear
+in more than one save are identical.
+
 ## After a game patch
 
 Run the consistency test against a fresh save (see the README). It fails if the offsets have moved.

@@ -1,63 +1,153 @@
-import { readProfile, SaveFormatError } from '@nightreign-hub/save-reader';
+import {
+  belongTogether,
+  countNewRuns,
+  describeHistory,
+  mergeHistories,
+  packHistory,
+  readHistory,
+  SaveFormatError,
+} from '@nightreign-hub/save-reader';
 import { useEffect, useState } from 'react';
-import { forgetSave, keepSave, loadSave } from './savedGame.js';
+import { localDate } from './format.js';
+import { convertOldSave, forget, keep, loadKept } from './keptHistories.js';
 
-const EMPTY = { starting: false, busy: false, error: null, profile: null, modifiedAt: null, kept: false, changes: 0 };
+const EMPTY = {
+  starting: false,
+  busy: false,
+  error: null,
+  /** The history on screen, as { id?, openedAt, history }. Without an ID the browser would not store it. */
+  record: null,
+  profile: null,
+  /** Other characters kept in this browser: [{ id, name }]. */
+  others: [],
+  /** What opening the last files brought: { files, added, isNew }. */
+  news: null,
+  changes: 0,
+};
 
-/** The opened save's profile, and what can be done with it. Everything happens in this browser. */
+let start = null; // Kept outside, so that converting an old save cannot run twice at once.
+
+/** The profile on screen, and what can be done with it. Everything happens in this browser. */
 export function useProfile() {
   const [state, setState] = useState({ ...EMPTY, starting: true });
   const update = (changes) => setState((current) => ({ ...current, ...changes }));
+  /** Counting the changes tells the page to start afresh, even when the same file is opened twice. */
+  const replace = (next) => setState(({ changes }) => ({ ...EMPTY, ...next, changes: changes + 1 }));
 
   // Pick up where the last visit left off.
   useEffect(() => {
     let stale = false;
-    (async () => {
-      const saved = await loadSave().catch(() => null); // No storage is the same as nothing stored.
-      const next = { starting: false };
-      if (saved) {
-        try {
-          Object.assign(next, { profile: await readProfile(saved.bytes), modifiedAt: saved.modifiedAt, kept: true });
-        } catch (error) {
-          next.error = describe(error);
-        }
-      }
-      if (!stale) update(next);
-    })();
+    start ??= pickUp();
+    start.then((next) => !stale && setState({ ...EMPTY, ...next }));
     return () => {
       stale = true;
     };
   }, []);
 
-  async function open(file) {
-    if (!file) return;
+  async function open(files) {
+    if (files.length === 0) return;
     update({ busy: true, error: null });
+    // Storage may not work at all. Then what is on screen is all there is to add to.
+    const kept = await loadKept().catch(() => (state.record ? [state.record] : []));
+    let latest = null;
+    const [problems, touched, news] = [[], new Set(), { files: 0, added: 0, isNew: false }];
+    for (const file of files) {
+      try {
+        const history = await readHistory(await file.arrayBuffer());
+        latest = kept.find((record) => belongTogether(record.history, history));
+        if (latest) {
+          news.added += countNewRuns(history, latest.history);
+          latest.history = mergeHistories(latest.history, history);
+        } else {
+          latest = { history };
+          kept.push(latest);
+          news.isNew = true;
+        }
+        touched.add(latest);
+        news.files += 1;
+      } catch (error) {
+        problems.push(files.length > 1 ? `${file.name}: ${describe(error)}` : describe(error));
+      }
+    }
+    const shown = latest ?? [...touched].at(-1);
+    if (!shown) return update({ busy: false, error: problems.join(' ') });
+
     try {
-      const bytes = await file.arrayBuffer();
-      const profile = await readProfile(bytes);
-      const modifiedAt = file.lastModified;
-      // Private windows and full disks can refuse. The profile is still worth showing.
-      const kept = await keepSave({ bytes, modifiedAt }).then(() => true, () => false);
-      // Counting the changes tells the page to start afresh, even when the same file is opened twice.
-      setState(({ changes }) => ({ ...EMPTY, profile, modifiedAt, kept, changes: changes + 1 }));
+      const profile = await describeHistory(shown.history);
+      for (const record of touched) {
+        record.openedAt = Date.now() + (record === shown ? 1 : 0);
+        // Private windows and full disks can refuse. The profile is still worth showing.
+        await keep(record).then(({ id }) => (record.id = id), () => (record.id = undefined));
+      }
+      replace({ record: shown, profile, others: await nameOthers(kept, shown), news, error: problems.join(' ') || null });
       window.scrollTo(0, 0);
     } catch (error) {
       update({ busy: false, error: describe(error) });
     }
   }
 
-  async function forget() {
+  /** Shows another of the characters kept here. */
+  async function show(id) {
     try {
-      await forgetSave();
-    } catch {
-      // An older save may still be in there, but with storage that does not work there is nothing more to try.
-      if (state.kept) return update({ error: 'This browser would not remove the save. Clearing the site’s data in its settings will.' });
+      const kept = await loadKept();
+      const record = kept.find((one) => one.id === id);
+      if (!record) return;
+      const opened = await keep({ ...record, openedAt: Date.now() });
+      replace({ record: opened, profile: await describeHistory(opened.history), others: await nameOthers(kept, opened) });
+      window.scrollTo(0, 0);
+    } catch (error) {
+      update({ error: describe(error) });
     }
-    return setState(({ changes }) => ({ ...EMPTY, changes: changes + 1 }));
   }
 
-  return { ...state, open, forget };
+  async function remove() {
+    try {
+      if (state.record.id !== undefined) await forget(state.record.id);
+    } catch {
+      return update({ error: 'This browser would not remove it. Clearing the site’s data in its settings will.' });
+    }
+    return replace(await pickUp());
+  }
+
+  async function saveBackup() {
+    try {
+      const file = await packHistory(state.record.history);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([file], { type: 'application/gzip' }));
+      link.download = `nightreign-expeditions-${localDate(Date.now())}.gz`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    } catch (error) {
+      update({ error: describe(error) });
+    }
+  }
+
+  return { ...state, open, show, remove, saveBackup };
 }
+
+/** What the last visit left on screen, as far as this browser still has it. */
+async function pickUp() {
+  let error = null;
+  // No storage is the same as nothing stored. A save that no longer reads is worth a word.
+  await convertOldSave().catch((problem) => {
+    if (problem instanceof SaveFormatError) error = problem.message;
+  });
+  const kept = await loadKept().catch(() => []);
+  const [record] = kept;
+  if (!record) return { error };
+  try {
+    return { record, profile: await describeHistory(record.history), others: await nameOthers(kept, record), error };
+  } catch (problem) {
+    return { error: describe(problem) };
+  }
+}
+
+const nameOthers = (kept, shown) =>
+  Promise.all(
+    kept
+      .filter((record) => record.id !== shown.id && record.id !== undefined)
+      .map(async ({ id, history }) => ({ id, name: (await describeHistory({ ...history, runs: [] })).name })),
+  );
 
 function describe(error) {
   if (error instanceof SaveFormatError) return error.message;
