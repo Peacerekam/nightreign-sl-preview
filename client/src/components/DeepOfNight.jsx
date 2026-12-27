@@ -1,0 +1,24 @@
+import { number, plural } from '../format.js';
+import RatingChart from './RatingChart.jsx';
+
+export default function DeepOfNight({ standing }) {
+  const { rating, depth, peakRating, peakDepth, series } = standing;
+  return (
+    <section className="panel deep">
+      <div className="deep-standing">
+        <h2>Deep of Night</h2>
+        <p className="hero-number">{number(rating)}</p>
+        <p>Depth {depth}</p>
+        <p className="muted">
+          Best: {number(peakRating)}, Depth {peakDepth}
+        </p>
+      </div>
+      {series.length > 1 && (
+        <figure className="deep-chart">
+          <figcaption>Rating after each of the last {plural(series.length, 'Deep of Night expedition')}</figcaption>
+          <RatingChart series={series} />
+        </figure>
+      )}
+    </section>
+  );
+}
