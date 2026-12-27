@@ -62,6 +62,11 @@ six weapons from `0x48` (`0x50` apart, ID first) and two talismans at `0x228` (I
 Weapon ID / 1 000 000 is the weapon class, numbered as in Elden Ring. The last two digits are the
 upgrade level: 41750002 is weapon 41750000 at +2.
 
+A weapon's rarity is its base rarity (`rarity` in the game's `EquipParamWeapon`: 0 common, 1 uncommon,
+2 rare, 3 legendary) plus the upgrade level. Byte `0x1E` of the weapon slot is 3 for the red armaments
+of Deep of Night, which the game calls "unique"; their ID is that of the rare version. The value 2
+marks an ordinary armament with a demerit.
+
 ## Entry 12: details of each expedition
 
 Slots of `0x8C04` bytes start at `0x14`: `[u32 size][DCX file]`, zlib inside. Unpacked, in order:
@@ -103,6 +108,12 @@ to the save's owner: it has their deaths (5011-5013) and only the rescues they t
 - **Party totals:** between two snapshots the lifetime counters grew by 461, 52, 141, 46 and 28,
   exactly the sums over the three normal runs in between.
 - **Flask charges:** 3 plus the "Added a charge to flask" events in 208 of 209 runs.
+- **Rarity:** base plus upgrades gives the rarity named by the event type in all 487 "rare" and 60
+  "legendary" finds of 209 runs. All 6 "specially strengthened" events come out as legendary and
+  happened on the Crater map.
+- **Red armaments:** all 741 slots marked 3 are otherwise rare and come from Deep of Night. The mark
+  agrees with how the owner found the weapon in 624 of 640 cases; in 12 of the other 16 the
+  party held several copies of it.
 - **Rescue direction:** before 5001 the owner had barely moved, before 5005 the teammate had.
 - **Route order:** at each rescue the teammate named is a median 3.6 m away; 10.4 m if swapped.
 - **Positions:** players are inside the 40 m circle when each night closes, as the game forces them to be.
