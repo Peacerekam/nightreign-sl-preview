@@ -1,6 +1,8 @@
+import { MIN_RUNS_FOR_MATCHUP } from '@nightreign-hub/save-reader';
 import { useState } from 'react';
 import { number, percent, plural } from '../format.js';
 import { WeaponIcon } from './GameIcon.jsx';
+import { Baseline } from './Rarity.jsx';
 import Tally from './Tally.jsx';
 
 const ENDINGS = {
@@ -19,6 +21,7 @@ export function Endings({ recorded }) {
     <Tally
       title="Where defeats happen"
       note={`${plural(recorded.runs - recorded.wins, 'defeat')} recorded`}
+      empty="Undefeated so far."
       rows={recorded.lossesBy.map(({ name, runs }) => ({ name: ENDINGS[name], value: number(runs) }))}
     />
   );
@@ -28,7 +31,8 @@ export function Companions({ companions }) {
   return (
     <Tally
       title="Companions"
-      note={`${plural(companions.length, 'player')} you have gone out with`}
+      note={companions.length > 0 && `${plural(companions.length, 'player')} you have gone out with`}
+      empty="Only solo expeditions so far."
       rows={companions.map(runsAndWins)}
     />
   );
@@ -44,7 +48,16 @@ export function Weapons({ weapons, types }) {
       note="How many expeditions you finished carrying one"
       rows={rows.map((row) => ({
         ...runsAndWins(row),
-        ...(!byType && { icon: <WeaponIcon icon={row.icon} /> }),
+        ...(!byType && {
+          key: row.name,
+          name: (
+            <>
+              {row.name}
+              <Baseline baseline={row.baseline} />
+            </>
+          ),
+          icon: <WeaponIcon icon={row.icon} rarity={row.baseline} />,
+        }),
       }))}
     >
       <div className="switch" role="group" aria-label="Group weapons">
@@ -63,7 +76,11 @@ export function Killers({ survival }) {
   return (
     <Tally
       title="What kills you"
-      note={`${plural(survival.deaths, 'death')}, not counting the times an ally got you up`}
+      note={
+        survival.runs > 0 &&
+        `${plural(survival.deaths, 'death')}, ${number(survival.finalDefeats)} of them the defeat that ended a run. Times an ally got you up do not count.`
+      }
+      empty={survival.runs > 0 ? 'You have not died yet.' : 'The save has no event log for these expeditions.'}
       rows={survival.killers.map(({ name, runs }) => ({ name, value: number(runs) }))}
     />
   );
@@ -73,7 +90,7 @@ export function NightBosses({ bosses }) {
   return (
     <Tally
       title="Night bosses"
-      note="The fights that close day 1 and day 2, hardest first"
+      note={`The fights that close day 1 and day 2. Hardest first, those met fewer than ${MIN_RUNS_FOR_MATCHUP} times last.`}
       rows={bosses.map(({ name, night, runs, wins }) => ({
         key: `${night}-${name}`,
         name: (
@@ -104,6 +121,7 @@ export function TimesOfDay({ times }) {
 export function PartyAverages({ perRun, survival }) {
   const each = (total) => number(total / survival.runs, 1);
   const rows = [
+    { heading: 'The whole party' },
     { name: 'Enemies felled', value: number(perRun.enemies, 1) },
     { name: 'Great enemies felled', value: number(perRun.greatEnemies, 1) },
     { name: 'Treasure found', value: number(perRun.treasure, 1) },
@@ -112,10 +130,11 @@ export function PartyAverages({ perRun, survival }) {
   ];
   if (survival.runs > 0) {
     rows.push(
+      { heading: 'You' },
       { name: 'Times you rescued someone', value: each(survival.rescuesGiven) },
       { name: 'Times you were rescued', value: each(survival.rescuesReceived) },
       { name: 'Times you died', value: each(survival.deaths) },
     );
   }
-  return <Tally title="Average expedition" note="For the whole party, then for you" rows={rows} />;
+  return <Tally title="Average expedition" rows={rows} />;
 }

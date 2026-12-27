@@ -55,7 +55,8 @@ async function readNames() {
   const weapons = {};
   for (const [id, row] of params.rows('EquipParamWeapon')) {
     const name = find(['WeaponName', 'WeaponName_dlc01'], id);
-    if (name) weapons[id] = [name, row.readUInt16LE(0xbe)];
+    // Rarity: 0 common, 1 uncommon, 2 rare, 3 legendary.
+    if (name) weapons[id] = [name, row.readUInt16LE(0xbe), row[0x240]];
   }
   const talismans = {};
   for (const [id, row] of params.rows('EquipParamAccessory')) {

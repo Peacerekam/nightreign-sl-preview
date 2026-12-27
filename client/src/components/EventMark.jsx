@@ -7,14 +7,16 @@ const SHAPES = {
   rescuedBy: <path d="M0-8V8M-8 0H8" className="mark-rescue" />,
   upgrade: <path d="M0-8 8 6H-8Z" className="mark-gain" />,
   item: <path d="M0-8 8 0 0 8-8 0Z" className="mark-gain" />,
+  circle: <circle r="7" className="mark-circle" />,
 };
 
 export const LEGEND = [
   ['felled', 'Enemy felled'],
   ['rescued', 'Rescue'],
-  ['died', 'You died'],
+  ['died', 'Death or defeat'],
   ['item', 'Armament'],
   ['upgrade', 'Upgrade'],
+  ['circle', 'Night’s circle'],
 ];
 
 export const hasMark = (kind) => kind in SHAPES;

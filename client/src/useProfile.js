@@ -2,7 +2,7 @@ import { readProfile, SaveFormatError } from '@nightreign-hub/save-reader';
 import { useEffect, useState } from 'react';
 import { forgetSave, keepSave, loadSave } from './savedGame.js';
 
-const EMPTY = { starting: false, busy: false, error: null, profile: null, modifiedAt: null, kept: false };
+const EMPTY = { starting: false, busy: false, error: null, profile: null, modifiedAt: null, kept: false, changes: 0 };
 
 /** The opened save's profile, and what can be done with it. Everything happens in this browser. */
 export function useProfile() {
@@ -38,7 +38,8 @@ export function useProfile() {
       const modifiedAt = file.lastModified;
       // Private windows and full disks can refuse. The profile is still worth showing.
       const kept = await keepSave({ bytes, modifiedAt }).then(() => true, () => false);
-      update({ busy: false, profile, modifiedAt, kept });
+      // Counting the changes tells the page to start afresh, even when the same file is opened twice.
+      setState(({ changes }) => ({ ...EMPTY, profile, modifiedAt, kept, changes: changes + 1 }));
       window.scrollTo(0, 0);
     } catch (error) {
       update({ busy: false, error: describe(error) });
@@ -47,8 +48,8 @@ export function useProfile() {
 
   async function forget() {
     try {
-      await forgetSave();
-      setState(EMPTY);
+      if (state.kept) await forgetSave();
+      setState(({ changes }) => ({ ...EMPTY, changes: changes + 1 }));
     } catch {
       update({ error: 'This browser would not remove the save. Clearing the site’s data in its settings will.' });
     }

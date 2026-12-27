@@ -36,7 +36,7 @@ export function fakeRun(overrides = {}) {
 export function fakePlayer(overrides = {}) {
   return {
     seat: 2, name: 'Tarnished', heroId: 1, level: 15, flaskCharges: 5, runes: 600_000,
-    weaponIds: [3_000_000], talismanIds: [], ...overrides,
+    weapons: [{ id: 3_000_000, red: false }], talismanIds: [], ...overrides,
   };
 }
 
@@ -106,7 +106,8 @@ function menuEntry(name, runs) {
       block.writeUInt32LE(player.flaskCharges, 0x2c);
       block.writeUInt32LE(player.runes, 0x30);
       for (let i = 0; i < 6; i += 1) {
-        block.writeUInt32LE(player.weaponIds[i] ?? 0xffffffff, 0x48 + i * 0x50);
+        block.writeUInt32LE(player.weapons[i]?.id ?? 0xffffffff, 0x48 + i * 0x50);
+        block[0x48 + i * 0x50 + 0x1e] = player.weapons[i]?.red ? 3 : 0;
       }
       for (let i = 0; i < 2; i += 1) {
         const id = player.talismanIds[i];

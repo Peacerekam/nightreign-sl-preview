@@ -88,10 +88,25 @@ export const mapName = (id) => MAPS[id] ?? `Map #${id}`;
 /** Nightlords that have no Everdark version. */
 export const WITHOUT_EVERDARK = new Set([7, 9]);
 
-/** Weapon IDs end in the upgrade level, which has no name of its own: 41750002 is Ironeye's Bow +2. */
-export function weapon(id) {
-  const [name, icon] = names.weapons[id] ?? names.weapons[id - (id % 100)] ?? [`Weapon #${id}`, null];
-  return { name, icon, type: weaponClass(id) };
+/** Every upgrade raises a weapon by one step. Red ones, which the game calls unique, stand outside the scale. */
+const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
+const RED = 'unique';
+
+/**
+ * Weapon IDs end in the number of upgrades, which has no name of its own:
+ * 41750002 is Ironeye's Bow upgraded twice, so a common weapon made rare.
+ * `baseline` is the rarity the weapon has before any upgrade.
+ */
+export function weapon(id, red = false) {
+  const upgrades = id % 100;
+  const [name, icon, step] = names.weapons[id - upgrades] ?? [`Weapon #${id}`, null, NaN];
+  return {
+    name,
+    icon,
+    type: weaponClass(id),
+    baseline: RARITIES[step] ?? null,
+    rarity: red ? RED : (RARITIES[step + upgrades] ?? null),
+  };
 }
 
 export function talisman(id) {

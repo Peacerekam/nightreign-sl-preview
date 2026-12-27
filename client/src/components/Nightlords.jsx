@@ -1,21 +1,24 @@
-import { duration, number, percent } from '../format.js';
+import { MIN_RUNS_FOR_MATCHUP } from '@nightreign-hub/save-reader';
+import { duration, number, percent, plural } from '../format.js';
 import Bar from './Bar.jsx';
 import { NightlordIcon } from './GameIcon.jsx';
 
 const NONE = '–';
 const orNone = (ms) => (ms === null ? NONE : duration(ms));
 
-export default function Nightlords({ lifetime, recorded }) {
-  const rows = recorded.nightlords
-    .map((matchup) => ({ ...matchup, lifetime: lifetime.find(({ id }) => id === matchup.id) }))
-    .sort((a, b) => (a.winRate ?? 2) - (b.winRate ?? 2) || b.runs - a.runs);
+export default function Nightlords({ lifetime, recorded, onShow }) {
+  const rows = recorded.nightlords.map((matchup) => ({
+    ...matchup,
+    lifetime: lifetime.find(({ id }) => id === matchup.id),
+  }));
 
   return (
-    <section className="panel">
+    <section className="panel" id="nightlords">
       <h2>Nightlords</h2>
       <p className="muted">
-        Toughest first. Win rates and times cover the {number(recorded.runs)} recorded expeditions; all-time wins are
-        kept by the game for good. The final day runs from its first moment to the Nightlord’s fall.
+        Toughest first, those with fewer than {MIN_RUNS_FOR_MATCHUP} expeditions last. Win rates and times come from the{' '}
+        {plural(recorded.runs, 'recorded expedition')}, all-time wins from the game’s own count. “Final day” is the time from its start to the Nightlord’s fall. Choose a name to see
+        those expeditions.
       </p>
       <table className="nightlords">
         <thead>
@@ -48,7 +51,13 @@ export default function Nightlords({ lifetime, recorded }) {
                 <span className="with-icon">
                   <NightlordIcon id={row.id} size={44} />
                   <span>
-                    {row.expedition}
+                    {row.runs > 0 ? (
+                      <button type="button" className="link plain" onClick={() => onShow(row.expedition)}>
+                        {row.expedition}
+                      </button>
+                    ) : (
+                      row.expedition
+                    )}
                     <small>{row.name}</small>
                   </span>
                 </span>

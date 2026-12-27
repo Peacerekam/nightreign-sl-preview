@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { weapon } from '../src/gameData.js';
+import { readProfile } from '../src/index.js';
 import { parseSave } from '../src/profile.js';
 
 /*
@@ -54,4 +56,23 @@ test('the Night closes in on where the player stood', { skip: path ? false : 'NI
   }
   // Someone lying dead or fighting at the edge is fine; a wrong coordinate formula puts nearly all outside.
   assert.ok(inside / checked > 0.8, `${inside} of ${checked} inside the last circle`);
+});
+
+test('every death has a cause', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
+  const { recorded } = await readProfile(await readFile(path));
+  assert.equal(sum(recorded.survival.killers, 'runs'), recorded.survival.deaths);
+});
+
+test('weapon rarity agrees with the event log', { skip: path ? false : 'NIGHTREIGN_SAVE is not set' }, async () => {
+  const { runs } = await parseSave(await readFile(path));
+  // Events that say "rare", "legendary" and "legendary, made in the Crater". Red finds (1240) keep a rare weapon's ID.
+  const expected = { 1220: 'rare', 1230: 'legendary', 1240: 'rare', 1430: 'legendary' };
+  for (const { number, details, deepOfNight, players } of runs) {
+    for (const { type, subjectId } of details.events) {
+      if (type in expected) assert.equal(weapon(subjectId).rarity, expected[type], `run ${number}: ${subjectId}`);
+    }
+    const reds = players.flatMap(({ weapons }) => weapons).filter(({ red }) => red);
+    if (!deepOfNight) assert.equal(reds.length, 0, `run ${number}: red weapons only exist in Deep of Night`);
+    for (const { id } of reds) assert.equal(weapon(id).rarity, 'rare', `run ${number}: red ${id}`);
+  }
 });

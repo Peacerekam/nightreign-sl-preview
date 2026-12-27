@@ -58,9 +58,12 @@ const PLAYER = {
   weapons: 0x48,
   talismans: 0x228,
 };
-const WEAPON = { size: 0x50, count: 6 };
+const WEAPON = { size: 0x50, count: 6, quality: 0x1e };
+/** The red armaments of Deep of Night. 2 means an ordinary armament with a demerit. */
+const QUALITY_RED = 3;
 const TALISMANS = 2;
-const EMPTY_SLOT = 0xffffffff;
+/** What an empty slot holds: nothing, zero, or bare hands. */
+const EMPTY_SLOTS = [0xffffffff, 0, 110_000];
 /** Talisman IDs carry the game's "accessory" category in their top bits. */
 const ITEM_ID_MASK = 0x0fffffff;
 
@@ -77,7 +80,7 @@ export async function parseSave(file) {
   const save = openSave(file);
   if (save.count !== EXPECTED_ENTRIES) {
     throw new SaveFormatError(
-      `Expected a Nightreign save with ${EXPECTED_ENTRIES} entries but found ${save.count}.`,
+      'This looks like a save from another FromSoftware game. Nightreign’s is called NR0000.sl2.',
     );
   }
   try {
@@ -92,7 +95,7 @@ export async function parseSave(file) {
   } catch (error) {
     // Reading past the end of an entry means the layout is not the one we know.
     if (error instanceof RangeError) {
-      throw new SaveFormatError('The save has a layout this version does not understand.');
+      throw new SaveFormatError('This save is laid out in a way this site does not know yet. The game may have been updated.');
     }
     throw error;
   }
@@ -195,10 +198,8 @@ function readRun(record) {
 }
 
 function readPlayer(block) {
-  const readSlots = (first, count, size) =>
-    Array.from({ length: count }, (_, i) => block.u32(first + i * size)).filter(
-      (id) => id !== EMPTY_SLOT && id !== 0,
-    );
+  const filledSlots = (first, count, size) =>
+    Array.from({ length: count }, (_, i) => first + i * size).filter((at) => !EMPTY_SLOTS.includes(block.u32(at)));
   return {
     // How the event log refers to this player: 1-3, in the order the party was made.
     seat: block.u32(PLAYER.seat),
@@ -207,8 +208,11 @@ function readPlayer(block) {
     level: block.u32(PLAYER.level),
     flaskCharges: block.u32(PLAYER.flaskCharges),
     runes: block.u32(PLAYER.runes),
-    weaponIds: readSlots(PLAYER.weapons, WEAPON.count, WEAPON.size),
-    talismanIds: readSlots(PLAYER.talismans, TALISMANS, 4).map((id) => id & ITEM_ID_MASK),
+    weapons: filledSlots(PLAYER.weapons, WEAPON.count, WEAPON.size).map((at) => ({
+      id: block.u32(at),
+      red: block.u8(at + WEAPON.quality) === QUALITY_RED,
+    })),
+    talismanIds: filledSlots(PLAYER.talismans, TALISMANS, 4).map((at) => block.u32(at) & ITEM_ID_MASK),
   };
 }
 

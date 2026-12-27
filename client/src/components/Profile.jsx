@@ -1,10 +1,12 @@
+import { useCallback, useState } from 'react';
 import { date, duration, number, percent, plural } from '../format.js';
 import DeepOfNight from './DeepOfNight.jsx';
 import Everdark from './Everdark.jsx';
 import { HeroPortrait, NightlordIcon } from './GameIcon.jsx';
-import History from './History.jsx';
+import History, { NO_FILTERS } from './History.jsx';
 import Nightfarers from './Nightfarers.jsx';
 import Nightlords from './Nightlords.jsx';
+import SectionNav from './SectionNav.jsx';
 import {
   Companions,
   Depths,
@@ -17,54 +19,103 @@ import {
   Weapons,
 } from './Tallies.jsx';
 
-export default function Profile({ profile }) {
+export default function Profile({ profile, savedOn }) {
   const { name, lifetime, deepOfNight, recorded, runs } = profile;
+  const [filters, setFilters] = useState(NO_FILTERS);
+  // The expedition some other part of the page asked for, until the list has brought it up.
+  const [wanted, setWanted] = useState(null);
+  const forgetWanted = useCallback(() => setWanted(null), []);
   const main = lifetime.heroes[0];
+  const hasRuns = recorded.runs > 0;
 
+  const openRun = (run) => {
+    setFilters(NO_FILTERS);
+    setWanted({ number: run });
+  };
+  const showNightlord = (nightlord) => {
+    setFilters({ ...NO_FILTERS, nightlord });
+    document.getElementById('expeditions').scrollIntoView();
+  };
+
+  const sections = [
+    deepOfNight && ['deep-of-night', 'Deep of Night'],
+    ['nightlords', 'Nightlords'],
+    hasRuns && ['expeditions', 'Expeditions'],
+    ['nightfarers', 'Nightfarers'],
+    hasRuns && ['habits', 'Habits'],
+  ].filter(Boolean);
+
+  if (lifetime.runs === 0 && !hasRuns) return <NewCharacter name={name} savedOn={savedOn} />;
+
+  return (
+    <>
+      <SectionNav sections={sections} />
+      <div className="profile">
+        <div className="identity">
+          {main?.runs > 0 && <HeroPortrait id={main.id} size={112} />}
+          <div>
+            <h1 tabIndex={-1}>{name}</h1>
+            <p className="lead">
+              {plural(lifetime.runs, 'expedition')} and {plural(lifetime.wins, 'victory', 'victories')} in all
+              {main?.runs > 0 && `, most often as ${main.name}`}
+            </p>
+            <p className="muted">Save from {savedOn}</p>
+          </div>
+        </div>
+
+        {deepOfNight && <DeepOfNight standing={deepOfNight} onOpenRun={openRun} />}
+        <Headlines lifetime={lifetime} recorded={recorded} onOpenRun={openRun} onShowNightlord={showNightlord} />
+        <Nightlords lifetime={lifetime.nightlords} recorded={recorded} onShow={showNightlord} />
+        {hasRuns && <History runs={runs} filters={filters} onFilter={setFilters} wanted={wanted} onFound={forgetWanted} />}
+        <Everdark everdark={recorded.everdark} />
+        <Nightfarers heroes={lifetime.heroes} />
+
+        {hasRuns && (
+          <section id="habits" className="habits">
+            <h2>Habits</h2>
+            <p className="muted">From the {plural(recorded.runs, 'expedition')} your save still remembers.</p>
+            <div className="columns">
+              <PartyAverages perRun={recorded.perRun} survival={recorded.survival} />
+              <Weapons weapons={recorded.weapons} types={recorded.weaponTypes} />
+              <Companions companions={recorded.companions} />
+              <Killers survival={recorded.survival} />
+              <NightBosses bosses={recorded.nightBosses} />
+              <Maps maps={recorded.maps} />
+              <Endings recorded={recorded} />
+              {recorded.depths.length > 0 && <Depths depths={recorded.depths} />}
+              <TimesOfDay times={recorded.timesOfDay} />
+            </div>
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+function NewCharacter({ name, savedOn }) {
   return (
     <div className="profile">
       <div className="identity">
-        {main?.runs > 0 && <HeroPortrait id={main.id} size={112} />}
         <div>
-          <h1>{name}</h1>
-          <p className="lead">
-            {plural(lifetime.runs, 'expedition')}, {plural(lifetime.wins, 'victory', 'victories')}
-            {main?.runs > 0 && `, most often as ${main.name}`}
-          </p>
+          <h1 tabIndex={-1}>{name}</h1>
+          <p className="muted">Save from {savedOn}</p>
         </div>
       </div>
-
-      {deepOfNight && <DeepOfNight standing={deepOfNight} />}
-      <Headlines lifetime={lifetime} recorded={recorded} />
-      <Nightlords lifetime={lifetime.nightlords} recorded={recorded} />
-      <Everdark everdark={recorded.everdark} />
-      <Nightfarers heroes={lifetime.heroes} />
-
-      {recorded.runs > 0 && (
-        <>
-          <div className="columns">
-            <PartyAverages perRun={recorded.perRun} survival={recorded.survival} />
-            <Weapons weapons={recorded.weapons} types={recorded.weaponTypes} />
-            <Companions companions={recorded.companions} />
-            <Killers survival={recorded.survival} />
-            <NightBosses bosses={recorded.nightBosses} />
-            <Endings recorded={recorded} />
-            <Maps maps={recorded.maps} />
-            {recorded.depths.length > 0 && <Depths depths={recorded.depths} />}
-            <TimesOfDay times={recorded.timesOfDay} />
-          </div>
-          <History runs={runs} />
-        </>
-      )}
+      <section className="panel">
+        <h2>No expeditions yet</h2>
+        <p className="muted">
+          Finish one, then open the save again to see its route, timeline and results here.
+        </p>
+      </section>
     </div>
   );
 }
 
-function Headlines({ lifetime, recorded }) {
+function Headlines({ lifetime, recorded, onOpenRun, onShowNightlord }) {
   const { times, toughest, easiest, longestLosingStreak: slump, survival } = recorded;
   const recent = recorded.runs - recorded.olderPinned;
   return (
-    <section>
+    <section aria-label="Overview">
       <dl className="stats">
         <Stat label="Win rate" value={percent(lifetime.winRate, 1)} note="lifetime" />
         <Stat
@@ -86,10 +137,14 @@ function Headlines({ lifetime, recorded }) {
             note={`any result: ${duration(times.average)}`}
           />
         )}
-        {times.fastestWin && <RunStat label="Fastest victory" run={times.fastestWin} />}
-        {times.longestWin && <RunStat label="Longest victory" run={times.longestWin} />}
-        {toughest && <MatchupStat label="Toughest Nightlord" matchup={toughest} />}
-        {easiest && <MatchupStat label="Easiest Nightlord" matchup={easiest} />}
+        {recorded.wins > 1 && (
+          <>
+            <RunStat label="Fastest victory" run={times.fastestWin} onOpen={onOpenRun} />
+            <RunStat label="Longest victory" run={times.longestWin} onOpen={onOpenRun} />
+          </>
+        )}
+        {toughest && <MatchupStat label="Toughest Nightlord" matchup={toughest} onShow={onShowNightlord} />}
+        {easiest && <MatchupStat label="Easiest Nightlord" matchup={easiest} onShow={onShowNightlord} />}
         {survival.runs > 0 && (
           <Stat
             label="Expeditions without dying"
@@ -100,7 +155,8 @@ function Headlines({ lifetime, recorded }) {
       </dl>
       {recorded.runs > 0 && (
         <p className="muted footnote">
-          Unless marked lifetime, numbers come from the {plural(recorded.runs, 'expedition')} your save still remembers
+          The game only remembers your last 100 expeditions in detail. Everything not marked lifetime comes from the{' '}
+          {number(recorded.runs)} in this save
           {recorded.olderPinned > 0 &&
             `: the latest ${number(recent)}, plus ${number(recorded.olderPinned)} older ${
               recorded.olderPinned === 1 ? 'one' : 'ones'
@@ -112,23 +168,32 @@ function Headlines({ lifetime, recorded }) {
   );
 }
 
-function RunStat({ label, run }) {
+function RunStat({ label, run, onOpen }) {
   return (
     <Stat
       label={label}
       value={duration(run.durationMs)}
-      note={`${run.everdark ? 'Everdark ' : ''}${run.nightlord.expedition}`}
+      note={
+        <button type="button" className="link" onClick={() => onOpen(run.number)}>
+          {run.everdark && 'Everdark '}
+          {run.nightlord.expedition}
+        </button>
+      }
       icon={<NightlordIcon id={run.nightlord.id} everdark={run.everdark} size={48} />}
     />
   );
 }
 
-function MatchupStat({ label, matchup }) {
+function MatchupStat({ label, matchup, onShow }) {
   return (
     <Stat
       label={label}
       value={matchup.expedition}
-      note={`${number(matchup.wins)} of ${number(matchup.runs)} won`}
+      note={
+        <button type="button" className="link" onClick={() => onShow(matchup.expedition)}>
+          {number(matchup.wins)} of {number(matchup.runs)} won
+        </button>
+      }
       icon={<NightlordIcon id={matchup.id} size={48} />}
     />
   );

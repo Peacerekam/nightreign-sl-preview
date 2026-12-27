@@ -12,7 +12,7 @@ export default function Everdark({ everdark }) {
     <section className="panel">
       <h2>Everdark Sovereigns</h2>
       <p className="muted">
-        How often the Nightlord turned out to be Everdark. Night Aspect and Dreglord have no Everdark version, so they
+        How often the Nightlord turned out to be Everdark in the recorded expeditions. Night Aspect and Dreglord have no Everdark version, so they
         are left out.
       </p>
       <table className="everdark">

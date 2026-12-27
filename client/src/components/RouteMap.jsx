@@ -1,13 +1,19 @@
 import { useMemo } from 'react';
+import { useWidth } from '../useWidth.js';
 import EventMark, { hasMark } from './EventMark.jsx';
 import { gamePicture } from './GameIcon.jsx';
 
 /** The map is 1536 m across. Its edges are empty sea, so they are cropped. */
 const VIEW = { x: 60, y: 50, size: 1320 };
 const MARKER_SIZE = 46;
+/** The width everything below was sized for. Smaller maps draw their marks and routes larger. */
+const COMFORTABLE_WIDTH = 600;
 
 /** `now` is in seconds; everything after it has not happened yet. */
 export default function RouteMap({ run, now, selected, onSelect }) {
+  const [frame, width] = useWidth();
+  const boost = Math.min(2, Math.max(1, COMFORTABLE_WIDTH / (width || COMFORTABLE_WIDTH)));
+  const markerSize = MARKER_SIZE * Math.sqrt(boost);
   const { map, details } = run;
   const { circles, markers, routes, timeline } = details;
   const placed = timeline.filter((event) => event.x !== null && hasMark(event.kind) && event.at / 1000 <= now);
@@ -16,7 +22,9 @@ export default function RouteMap({ run, now, selected, onSelect }) {
 
   return (
     <svg
+      ref={frame}
       className="route-map"
+      style={{ '--boost': boost }}
       viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.size} ${VIEW.size}`}
       role="img"
       aria-label={`Map of ${map.name} with the routes of ${run.players.map(({ name }) => name).join(', ')}`}
@@ -27,10 +35,10 @@ export default function RouteMap({ run, now, selected, onSelect }) {
           key={`${x},${y}`}
           className="map-marker"
           href={gamePicture(`markers/${icon}`)}
-          x={x - MARKER_SIZE / 2}
-          y={y - MARKER_SIZE / 2}
-          width={MARKER_SIZE}
-          height={MARKER_SIZE}
+          x={x - markerSize / 2}
+          y={y - markerSize / 2}
+          width={markerSize}
+          height={markerSize}
         />
       ))}
       {circle && <circle className="night-circle" cx={circle.x} cy={circle.y} r={circle.radius} />}
@@ -40,10 +48,12 @@ export default function RouteMap({ run, now, selected, onSelect }) {
         <g
           key={`${event.at}-${event.text}`}
           className={`map-event${event === selected ? ' is-selected' : ''}`}
-          transform={`translate(${event.x} ${event.y}) scale(${event === selected ? 2.6 : 1.4})`}
+          transform={`translate(${event.x} ${event.y}) scale(${(event === selected ? 2.6 : 1.4) * boost})`}
           onClick={() => onSelect(event)}
         >
           <title>{event.text}</title>
+          {/* Easier to hit than the mark itself. */}
+          <circle r="14" fill="transparent" />
           <EventMark kind={event.kind} />
         </g>
       ))}
@@ -66,7 +76,7 @@ function Route({ route, player, now }) {
       {lines.map((line, i) => (
         <polyline key={i} points={line} />
       ))}
-      <circle cx={x} cy={y} r="11" />
+      <circle cx={x} cy={y} r="12" />
     </g>
   );
 }

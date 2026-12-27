@@ -18,10 +18,15 @@ export default function Welcome({ busy, error, onFile }) {
 
   return (
     <section className="welcome">
-      <h1>See your expeditions laid out</h1>
+      <h1 tabIndex={-1}>See your expeditions laid out</h1>
       <p className="lead">
         Open your Nightreign save to see your Deep of Night rating, how you fare against each Nightlord, and the route
         and timeline of your last 100 expeditions.
+      </p>
+
+      <p className="touch-only notice">
+        On a phone? Your save is on the PC you play on, so open this page there. A profile stays in the browser that
+        opened it.
       </p>
 
       <FilePicker
@@ -40,7 +45,7 @@ export default function Welcome({ busy, error, onFile }) {
         }}
       >
         <strong>{busy ? 'Reading your save…' : 'Choose NR0000.sl2'}</strong>
-        <span>or drop it here</span>
+        <span className="mouse-only">or drop it here</span>
       </FilePicker>
 
       <p role="alert" className="error">
@@ -49,12 +54,12 @@ export default function Welcome({ busy, error, onFile }) {
 
       <p className="hint">
         On PC it is in a numbered folder inside <code>{SAVE_FOLDER}</code>{' '}
-        <button type="button" className="link" onClick={copyFolder}>
+        <button type="button" className="link mouse-only" onClick={copyFolder}>
           {copied ? 'Copied' : 'Copy path'}
         </button>
       </p>
       <p className="hint">
-        Your save never leaves this computer. This browser reads it, without changing it, and keeps a copy so your
+        Your save never leaves this device. This browser reads it, without changing it, and keeps a copy so your
         profile is here next time. You can remove that copy whenever you like.
       </p>
     </section>

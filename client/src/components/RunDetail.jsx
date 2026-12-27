@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { duration, number, plural, signed, time } from '../format.js';
 import { EventMarkIcon, LEGEND } from './EventMark.jsx';
 import { HeroPortrait, NightlordIcon, TalismanIcon, WeaponIcon } from './GameIcon.jsx';
+import { Rarity } from './Rarity.jsx';
 import RouteMap from './RouteMap.jsx';
 
 /** Seconds of expedition shown per second of replay: a full run takes about 20 seconds. */
@@ -15,23 +16,26 @@ const GAINS = {
   concealedMap: 'for a concealed map',
 };
 
-export default function RunDetail({ run }) {
+export default function RunDetail({ run, onClose }) {
   const { party, players, deaths, details, deepOfNight, startedAt, finalDayMs, map } = run;
+  const facts = [
+    map?.name,
+    startedAt && `set out at ${time(startedAt)}`,
+    finalDayMs !== null && `final day won in ${duration(finalDayMs)}`,
+    deepOfNight && `rating ${number(deepOfNight.ratingBefore)} to ${number(deepOfNight.ratingAfter)}`,
+  ].filter(Boolean);
   return (
     <div className="run-detail">
-      <p className="muted">
-        Expedition {number(run.number)}
-        {startedAt && `, set out at ${time(startedAt)}`}
-        {map && `, ${map.name}`}
-        {deepOfNight && `, rating ${number(deepOfNight.ratingBefore)} to ${number(deepOfNight.ratingAfter)}`}
-        {finalDayMs !== null && `, final day won in ${duration(finalDayMs)}`}
-      </p>
-      {deepOfNight?.gains?.length > 1 && (
-        <p className="muted">
-          Rating: {deepOfNight.gains.map(({ reason, points }) => `${signed(points)} ${GAINS[reason]}`).join(', ')}
-        </p>
-      )}
+      <div className="muted">
+        <p>{facts.join(', ')}</p>
+        {deepOfNight?.gains?.length > 1 && (
+          <p>{deepOfNight.gains.map(({ reason, points }) => `${signed(points)} ${GAINS[reason]}`).join(', ')}</p>
+        )}
+      </div>
 
+      {details ? <Replay run={run} /> : <p className="muted">The save has no route or timeline for this one.</p>}
+
+      <h3>Party</h3>
       <dl className="party-totals">
         <Total label="Enemies felled" value={party.enemies} />
         <Total label="Great enemies" value={party.greatEnemies} />
@@ -47,7 +51,9 @@ export default function RunDetail({ run }) {
         ))}
       </ul>
 
-      {details ? <Replay run={run} /> : <p className="muted">The save has no route or timeline for this one.</p>}
+      <button type="button" className="button" onClick={onClose}>
+        Close this expedition
+      </button>
     </div>
   );
 }
@@ -78,28 +84,35 @@ function Player({ player, index, run }) {
         </div>
       </div>
       <ul className="equipment">
-        {weapons.map(({ name: weaponName, icon }, i) => (
-          <li key={i} title={weaponName}>
-            <WeaponIcon icon={icon} />
-            <span>{weaponName}</span>
+        {weapons.map(({ name: weaponName, icon, rarity }, i) => (
+          <li key={i}>
+            <WeaponIcon icon={icon} rarity={rarity} />
+            <span>
+              {weaponName}
+              <Rarity rarity={rarity} />
+            </span>
           </li>
         ))}
         {talismans.map(({ name: talismanName, icon }, i) => (
-          <li key={`t${i}`} title={talismanName}>
+          <li key={`t${i}`}>
             <TalismanIcon icon={icon} />
-            <span>{talismanName}</span>
+            <span>
+              {talismanName}
+              <small>Talisman</small>
+            </span>
           </li>
         ))}
       </ul>
       {index === 0 && run.rescues && (
         <p className="muted">
-          {run.deaths === 0 ? 'Never died' : `Died ${times(run.deaths)}`}, was rescued {times(run.rescues.received)},
-          rescued others {times(run.rescues.given)}
+          {run.deaths === 0 ? 'Never died' : `Died ${times(run.deaths)}`}, was {neverOr(run.rescues.received, 'rescued')},
+          {' '}
+          {neverOr(run.rescues.given, 'rescued others')}
         </p>
       )}
       {rescuedYou !== undefined && (
         <p className="muted">
-          Rescued you {times(rescuedYou)}, you rescued them {times(rescuedByYou)}
+          {capital(neverOr(rescuedYou, 'rescued you'))}, you {neverOr(rescuedByYou, 'rescued them')}
         </p>
       )}
     </li>
@@ -107,6 +120,8 @@ function Player({ player, index, run }) {
 }
 
 const times = (count) => (count === 1 ? 'once' : count === 2 ? 'twice' : `${number(count)} times`);
+const neverOr = (count, what) => (count === 0 ? `never ${what}` : `${what} ${times(count)}`);
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 function Replay({ run }) {
   const { timeline } = run.details;
@@ -114,6 +129,8 @@ function Replay({ run }) {
   const [now, setNow] = useState(end);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(null);
+  const large = useRef(null);
+  const [isLarge, setIsLarge] = useState(false);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -133,72 +150,151 @@ function Replay({ run }) {
     if (now >= end) setPlaying(false);
   }, [now, end]);
 
+  const showAll = () => {
+    setPlaying(false);
+    setSelected(null);
+    setNow(end);
+  };
   const togglePlay = () => {
     if (!playing && now >= end) setNow(0);
     setSelected(null);
     setPlaying(!playing);
   };
   const select = (event) => {
+    if (event === selected) return showAll();
     setPlaying(false);
     setSelected(event);
-    setNow(event.at / 1000);
+    return setNow(event.at / 1000);
   };
+  const enlarge = () => {
+    setIsLarge(true);
+    large.current.showModal();
+  };
+
+  const isWhole = now >= end && !selected;
+  const reached = timeline.findLastIndex((event) => event.at / 1000 <= now);
+  const current = selected ?? (isWhole ? null : timeline[reached]);
+  const map = <RouteMap run={run} now={now} selected={selected} onSelect={select} />;
+  const controls = (
+    <>
+      <div className="scrubber">
+        <button type="button" className="button" onClick={togglePlay}>
+          {playing ? 'Pause' : now >= end ? 'Replay' : 'Play on'}
+        </button>
+        <input
+          type="range"
+          min="0"
+          max={end}
+          step="1"
+          value={Math.round(now)}
+          aria-label="Moment in the expedition"
+          aria-valuetext={duration(now * 1000)}
+          onChange={(event) => {
+            setPlaying(false);
+            setSelected(null);
+            setNow(Number(event.target.value));
+          }}
+        />
+        <span className="num">{duration(now * 1000)}</span>
+      </div>
+      <p className="now-showing" aria-live={playing ? 'off' : 'polite'}>
+        {current ? (
+          <>
+            <span className="num muted">{duration(current.at)}</span> {current.text}
+          </>
+        ) : (
+          <span className="muted">The whole expedition. Choose a mark or a line to see that moment.</span>
+        )}
+        {!isWhole && (
+          <button type="button" className="link" onClick={showAll}>
+            Show it all
+          </button>
+        )}
+      </p>
+    </>
+  );
 
   return (
     <div className="replay">
-      <div>
-        <RouteMap run={run} now={now} selected={selected} onSelect={select} />
-        <div className="scrubber">
-          <button type="button" className="button" onClick={togglePlay}>
-            {playing ? 'Pause' : 'Replay'}
+      <div className="replay-map">
+        <div className="map-frame">
+          {map}
+          <button type="button" className="button" onClick={enlarge}>
+            Enlarge
           </button>
-          <input
-            type="range"
-            min="0"
-            max={end}
-            step="1"
-            value={Math.round(now)}
-            aria-label="Moment in the expedition"
-            aria-valuetext={duration(now * 1000)}
-            onChange={(event) => {
-              setPlaying(false);
-              setSelected(null);
-              setNow(Number(event.target.value));
-            }}
-          />
-          <span className="num">{duration(now * 1000)}</span>
         </div>
-        <ul className="legend">
-          {run.players.map(({ name }, i) => (
-            <li key={i} className={`player-name player-${i}`}>
-              {name}
-            </li>
-          ))}
-          {LEGEND.map(([kind, label]) => (
-            <li key={kind}>
-              <EventMarkIcon kind={kind} />
-              {label}
-            </li>
-          ))}
-        </ul>
+        {controls}
+        <Legend players={run.players} />
       </div>
-      <Timeline timeline={timeline} now={now} following={playing} selected={selected} onSelect={select} run={run} />
+      <Timeline timeline={timeline} reached={reached} selected={selected} onSelect={select} run={run} />
+
+      <dialog className="large-map" ref={large} aria-label="Large map" onClose={() => setIsLarge(false)}>
+        {isLarge && (
+          <>
+            <div className="map-pan">{map}</div>
+            <div className="large-map-controls">
+              {controls}
+              <button type="button" className="button" onClick={() => large.current.close()}>
+                Close map
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
     </div>
   );
 }
 
-function Timeline({ timeline, now, following, selected, onSelect, run }) {
-  const list = useRef(null);
-  const reached = timeline.findLastIndex((event) => event.at / 1000 <= now);
+function Legend({ players }) {
+  return (
+    <ul className="legend">
+      {players.map(({ name }, i) => (
+        <li key={i} className={`player-name player-${i}`}>
+          {name}
+        </li>
+      ))}
+      {LEGEND.map(([kind, label]) => (
+        <li key={kind}>
+          <EventMarkIcon kind={kind} />
+          {label}
+        </li>
+      ))}
+      <li>Other symbols are the game’s own map markers</li>
+    </ul>
+  );
+}
 
-  // Keep the latest line in view during a replay, without moving the page itself.
+function Timeline({ timeline, reached, selected, onSelect, run }) {
+  const list = useRef(null);
+  const focus = selected ? timeline.indexOf(selected) : reached;
+  const isWhole = !selected && reached === timeline.length - 1;
+  // The whole list is one stop for the Tab key. The arrow keys move inside it.
+  const lines = timeline.flatMap((event, i) => (event.kind === 'phase' ? [] : i));
+  const tabStop = selected ? focus : lines[0];
+
+  const onKeyDown = (event) => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const line = event.target.closest('li');
+    const next = lines[lines.indexOf([...list.current.children].indexOf(line)) + step];
+    if (next === undefined) return;
+    onSelect(timeline[next]);
+    list.current.children[next].firstChild.focus({ preventScroll: true });
+  };
+
+  // Keep the current moment in view. Only this list scrolls, never the page.
   useEffect(() => {
-    const line = following && list.current?.children[reached];
-    if (line) list.current.scrollTop = line.offsetTop - list.current.clientHeight / 2;
-  }, [following, reached]);
+    const box = list.current;
+    const line = box.children[focus];
+    if (!line || isWhole) return;
+    const above = line.offsetTop < box.scrollTop;
+    const below = line.offsetTop + line.offsetHeight > box.scrollTop + box.clientHeight;
+    if (above || below) box.scrollTop = line.offsetTop - box.clientHeight / 2;
+  }, [focus, isWhole]);
 
   return (
-    <ol className="timeline" ref={list} aria-label="What happened">
+    <ol className="timeline" ref={list} aria-label="What happened" onKeyDown={onKeyDown}>
       {timeline.map((event, i) =>
         event.kind === 'phase' ? (
           <li key={i} className="timeline-phase">
@@ -206,10 +302,18 @@ function Timeline({ timeline, now, following, selected, onSelect, run }) {
           </li>
         ) : (
           <li key={i} className={i > reached ? 'is-ahead' : ''}>
-            <button type="button" aria-pressed={event === selected} onClick={() => onSelect(event)}>
+            <button
+              type="button"
+              aria-pressed={event === selected}
+              tabIndex={i === tabStop ? 0 : -1}
+              onClick={() => onSelect(event)}
+            >
               <span className="num">{duration(event.at)}</span>
               <TimelineIcon event={event} run={run} />
-              <span>{event.text}</span>
+              <span>
+                {event.text}
+                <Rarity rarity={event.rarity} />
+              </span>
             </button>
           </li>
         ),
@@ -223,7 +327,7 @@ function TimelineIcon({ event, run }) {
   return (
     <span className="timeline-icon">
       <EventMarkIcon kind={event.kind} />
-      {event.weaponIcon && <WeaponIcon icon={event.weaponIcon} size={28} />}
+      {event.weaponIcon && <WeaponIcon icon={event.weaponIcon} rarity={event.rarity} size={28} />}
       {isNightlord && <NightlordIcon id={run.nightlord.id} everdark={run.everdark} size={28} />}
     </span>
   );

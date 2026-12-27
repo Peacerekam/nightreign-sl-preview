@@ -8,15 +8,16 @@ export default function Nightfarers({ heroes }) {
   const most = played[0]?.runs;
 
   return (
-    <section className="panel">
+    <section className="panel" id="nightfarers">
       <h2>Nightfarers</h2>
+      <p className="muted">Lifetime, from the game’s own count.</p>
       {played.length > 0 ? (
         <table className="nightfarers">
           <thead>
             <tr>
               <th scope="col">Nightfarer</th>
               <th scope="col" colSpan={2}>
-                Expeditions, lifetime
+                Expeditions
               </th>
               <th scope="col" className="num">
                 Win rate

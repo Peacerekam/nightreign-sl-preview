@@ -46,8 +46,8 @@ test('reads the expedition log oldest first, whatever order the slots are in', a
           pinned: true,
           deepOfNight: { matchDepth: 4, before: [5, 6000], after: [5, 6150] },
           players: [
-            fakePlayer({ heroId: 9, weaponIds: [5_000_000, 34_010_000], talismanIds: [1230] }),
-            fakePlayer({ seat: 1, name: 'Someone', weaponIds: [] }),
+            fakePlayer({ heroId: 9, weapons: [{ id: 5_000_000, red: true }, { id: 34_010_002, red: false }], talismanIds: [1230] }),
+            fakePlayer({ seat: 1, name: 'Someone', weapons: [] }),
           ],
         }),
       ],
@@ -66,8 +66,8 @@ test('reads the expedition log oldest first, whatever order the slots are in', a
     deepOfNight: { matchDepth: 4, depthBefore: 5, ratingBefore: 6000, depthAfter: 5, ratingAfter: 6150 },
     party: { enemies: 120, greatEnemies: 12, treasure: 40, graces: 10, rescues: 5 },
     players: [
-      fakePlayer({ heroId: 9, weaponIds: [5_000_000, 34_010_000], talismanIds: [1230] }),
-      fakePlayer({ seat: 1, name: 'Someone', weaponIds: [] }),
+      fakePlayer({ heroId: 9, weapons: [{ id: 5_000_000, red: true }, { id: 34_010_002, red: false }], talismanIds: [1230] }),
+      fakePlayer({ seat: 1, name: 'Someone', weapons: [] }),
     ],
     details: null,
   });
@@ -93,5 +93,11 @@ test('rejects files that are not intact Nightreign saves', async () => {
 test('rejects a save whose character data was altered after saving', async () => {
   const file = fakeSave();
   file[0x40 + 14 * 0x20 + 0x1000] ^= 0xff;
-  await assert.rejects(parseSave(file), /did not decrypt cleanly/);
+  await assert.rejects(parseSave(file), /could not be unlocked/);
+});
+
+test('bare hands and empty slots are not weapons', async () => {
+  const players = [fakePlayer({ weapons: [{ id: 110_000, red: false }, { id: 0, red: false }, { id: 1_000_000, red: false }] })];
+  const { runs } = await parseSave(fakeSave({ runs: [fakeRun({ players })] }));
+  assert.deepEqual(runs[0].players[0].weapons, [{ id: 1_000_000, red: false }]);
 });

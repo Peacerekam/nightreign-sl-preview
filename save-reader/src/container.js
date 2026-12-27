@@ -33,11 +33,11 @@ export class SaveFormatError extends Error {
 export function openSave(data) {
   const file = new Bytes(data);
   if (file.length < HEADER_SIZE || file.ascii(0, 4) !== 'BND4') {
-    throw new SaveFormatError('This is not a FromSoftware .sl2 save (missing BND4 header).');
+    throw new SaveFormatError('That is not a Nightreign save. Look for the file named NR0000.sl2.');
   }
   const count = file.u32(0x0c);
   if (count === 0 || count > MAX_ENTRIES || HEADER_SIZE + count * ENTRY_HEADER_SIZE > file.length) {
-    throw new SaveFormatError('The save file has a damaged entry table.');
+    throw new SaveFormatError('This save is damaged. Copy it again while the game is closed.');
   }
 
   const entries = [];
@@ -46,7 +46,7 @@ export function openSave(data) {
     const size = Number(file.u64(at + 0x08));
     const offset = file.u32(at + 0x10);
     if (size <= IV_SIZE + MD5_SIZE || offset + size > file.length) {
-      throw new SaveFormatError('The save file is truncated or damaged.');
+      throw new SaveFormatError('This file is incomplete. Copy it again while the game is closed.');
     }
     entries.push(file.slice(offset, offset + size));
   }
@@ -72,5 +72,5 @@ async function decryptEntry({ array }) {
 
 const notNightreign = () =>
   new SaveFormatError(
-    'The save did not decrypt cleanly. Is it an Elden Ring: Nightreign PC save (NR0000.sl2)?',
+    'This save could not be unlocked. It is either damaged or from another FromSoftware game.',
   );
