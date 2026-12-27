@@ -1,11 +1,10 @@
 # Nightreign Hub
 
-A place for Elden Ring: Nightreign players to show their expedition history, Deep of Night standing
-and favourite Nightfarers.
+See your Elden Ring: Nightreign expedition history, Deep of Night standing and favourite Nightfarers,
+read straight from your own PC save file.
 
-Open a PC save file, see that player's profile. It is a static site: the browser reads the save itself
-and keeps a copy for the next visit, and nothing is uploaded anywhere. Profiles that can be shared,
-with accounts and MongoDB behind them, are the plan for later.
+It is a static site: the browser reads the save itself and keeps a copy for the next visit. Nothing is
+uploaded anywhere.
 
 **Live site: <https://peacerekam.github.io/nightreign-sl-preview/>**
 
@@ -32,10 +31,11 @@ Then open <http://127.0.0.1:5173> and choose `NR0000.sl2` from `%APPDATA%\Nightr
 
 ### Icons and maps
 
-The pictures are FromSoftware's artwork, so they are not in this repository. `extract-assets` reads
-them from an installed copy of the game (Windows only, about 15 seconds, changes nothing there) and
-puts them in `client/public/game`. Without them the site works and shows names only. Run it again
-after a patch that adds weapons or bosses; it also refreshes `save-reader/src/gameNames.json`.
+The pictures are FromSoftware's artwork, so they are not part of the source code, only of the published
+site. `extract-assets` reads them from an installed copy of the game (Windows only, about 15 seconds,
+changes nothing there) and puts them in `client/public/game`. Without them the site works and shows
+names only. Run it again after a patch that adds weapons or bosses; it also refreshes
+`save-reader/src/gameNames.json`.
 
 ### Publishing
 
@@ -65,21 +65,17 @@ client/src/savedGame.js        keeps the opened save in the browser (IndexedDB)
 tools/game-assets              reads names, icons and maps out of the game's archives
 ```
 
-`save-reader` only uses web standards, so a server can use the same package later. The Express API
-that did this job at first is in the history, under the tag `express-server`.
+`save-reader` only uses web standards, so it runs in browsers and in Node. An earlier version did this
+job in an Express API; the tag `express-server` marks it.
 
 [docs/save-format.md](docs/save-format.md) describes the format, how each field was verified, and
 what is still unknown.
 
-## Worth knowing before profiles can be shared
+## Worth knowing
 
 - **The save holds only the last 100 expeditions in detail.** Lifetime totals survive, but win rates
-  per Nightlord cover those 100. Run numbers are stable, so storing runs by player and run number
-  would build a longer history with every save.
-- **Saves can be edited.** The checksum catches corruption, not cheating, so a leaderboard would need
-  to treat numbers as self-reported.
+  per Nightlord cover those 100.
 - **Saves name other people.** Each run lists teammates by name, and the file holds the owner's Steam
-  ID. The save reader leaves the Steam ID out; shared profiles should probably hide teammates too,
-  unless they have joined.
+  ID. The site shows the names to whoever opens the save and never shows the Steam ID.
 - **The artwork belongs to FromSoftware.** Fan sites commonly show it, but that is tolerance, not a
   licence.
